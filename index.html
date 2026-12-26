@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ortak Ekran</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d0d0f;
+      color: #f1f1f3;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    /* Üst Minimal Bar */
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 58px;
+      background: rgba(18, 18, 22, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid #26262e;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      z-index: 1000;
+    }
+    .search-box {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      background: #1a1a21;
+      border: 1px solid #2e2e38;
+      border-radius: 999px;
+      padding: 4px 12px;
+    }
+    .search-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      padding: 6px;
+    }
+    .search-box button {
+      background: #3b82f6;
+      border: none;
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #1a1a21;
+      border: 1px solid #2e2e38;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    /* Ana İçerik Alanı */
+    .stage {
+      margin-top: 72px;
+      padding: 16px;
+      max-width: 820px;
+      margin-left: auto;
+      margin-right: auto;
+      padding-bottom: 120px;
+    }
+    .empty-state {
+      text-align: center;
+      margin-top: 22vh;
+      opacity: 0.4;
+      font-size: 48px;
+      user-select: none;
+    }
+    .result-card {
+      background: #16161b;
+      border: 1px solid #26262e;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .result-card:active { transform: scale(0.99); }
+    .result-card:hover { border-color: #3b82f6; }
+    .result-card h3 {
+      font-size: 17px;
+      color: #60a5fa;
+      margin-bottom: 6px;
+    }
+    .result-card p {
+      font-size: 14px;
+      color: #a1a1aa;
+      line-height: 1.5;
+    }
+
+    /* Canlı İmleçler */
+    #cursors {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+    }
+    .cursor {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: left 0.04s linear, top 0.04s linear;
+      box-shadow: 0 0 10px currentColor;
+      border: 2px solid #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <form class="search-box" id="searchForm">
+      <input id="queryInput" type="text" placeholder="🔍" autocomplete="off" />
+      <button type="submit">→</button>
+    </form>
+    <div class="badge" title="Online">
+      <span class="dot"></span>
+      <span id="onlineCount">1</span>
+    </div>
+  </div>
+
+  <div id="cursors"></div>
+
+  <main class="stage" id="results">
+    <div class="empty-state">◎</div>
+  </main>
+
+  <!-- Firebase SDK (Modüler) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getDatabase, ref, set, onValue, onDisconnect, remove, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // 🔧 BURAYA KENDİ FIREBASE CONFIG BİLGİLERİNİ YAPIŞTIR
+    const firebaseConfig = {
+      apiKey: "API_KEY",
+      authDomain: "PROJE.firebaseapp.com",
+      databaseURL: "https://PROJE-default-rtdb.firebaseio.com",
+      projectId: "PROJE",
+      storageBucket: "PROJE.appspot.com",
+      messagingSenderId: "ID",
+      appId: "APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // Rastgele kullanıcı kimliği ve rengi
+    const myId = "u_" + Math.random().toString(36).slice(2, 9);
+    const myColor = `hsl(${Math.floor(Math.random() * 360)}, 85%, 60%)`;
+
+    const queryInput = document.getElementById("queryInput");
+    const searchForm = document.getElementById("searchForm");
+    const resultsEl = document.getElementById("results");
+    const onlineCountEl = document.getElementById("onlineCount");
+    const cursorsEl = document.getElementById("cursors");
+
+    // --- 1. ÇEVRİMİÇİ KULLANICI SAYACI ---
+    const myPresenceRef = ref(db, `room/users/${myId}`);
+    set(myPresenceRef, { color: myColor, ts: serverTimestamp() });
+    onDisconnect(myPresenceRef).remove();
+
+    onValue(ref(db, "room/users"), (snap) => {
+      const users = snap.val() || {};
+      onlineCountEl.textContent = Object.keys(users).length;
+    });
+
+    // --- 2. ORTAK ARAMA (CANLI YAZI & SONUÇLAR) ---
+    let typingTimer;
+    queryInput.addEventListener("input", () => {
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        set(ref(db, "room/typing"), { text: queryInput.value, by: myId, ts: Date.now() });
+      }, 40);
+    });
+
+    onValue(ref(db, "room/typing"), (snap) => {
+      const data = snap.val();
+      if (data && data.by !== myId && document.activeElement !== queryInput) {
+        queryInput.value = data.text || "";
+      }
+    });
+
+    searchForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = queryInput.value.trim();
+      if (!q) return;
+      set(ref(db, "room/search"), { q, by: myId, ts: Date.now() });
+    });
+
+    onValue(ref(db, "room/search"), async (snap) => {
+      const data = snap.val();
+      if (!data || !data.q) return;
+      queryInput.value = data.q;
+      await fetchResults(data.q);
+    });
+
+    async function fetchResults(q) {
+      resultsEl.innerHTML = `<div class="empty-state">…</div>`;
+      try {
+        const url = `https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&utf8=&format=json&origin=*&srlimit=12`;
+        const res = await fetch(url);
+        const json = await res.json();
+        const items = json?.query?.search || [];
+
+        if (!items.length) {
+          resultsEl.innerHTML = `<div class="empty-state">∅</div>`;
+          return;
+        }
+
+        resultsEl.innerHTML = items.map(item => `
+          <div class="result-card" data-title="${item.title.replace(/"/g, '&quot;')}">
+            <h3>${item.title}</h3>
+            <p>${item.snippet.replace(/<[^>]+>/g, "")}...</p>
+          </div>
+        `).join("");
+
+        // Karta tıklanınca herkeste o linkin önizlemesi/açılması için olay
+        document.querySelectorAll(".result-card").forEach(card => {
+          card.addEventListener("click", () => {
+            const title = card.dataset.title;
+            window.open(`https://tr.wikipedia.org/wiki/${encodeURIComponent(title)}`, "_blank");
+          });
+        });
+      } catch {
+        resultsEl.innerHTML = `<div class="empty-state">!</div>`;
+      }
+    }
+
+    // --- 3. DÜŞÜK GECİKMELİ İMLEÇ SENKRONİZASYONU ---
+    const myCursorRef = ref(db, `room/cursors/${myId}`);
+    onDisconnect(myCursorRef).remove();
+
+    let lastCursorSent = 0;
+    function sendCursor(x, y) {
+      const now = performance.now();
+      if (now - lastCursorSent < 33) return; // ~30fps, gecikme yok ve kota dostu
+      lastCursorSent = now;
+      set(myCursorRef, {
+        x: +(x / window.innerWidth).toFixed(3),
+        y: +(y / window.innerHeight).toFixed(3),
+        c: myColor
+      });
+    }
+
+    window.addEventListener("mousemove", (e) => sendCursor(e.clientX, e.clientY));
+    window.addEventListener("touchmove", (e) => {
+      if (e.touches[0]) sendCursor(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    const cursorNodes = {};
+    onValue(ref(db, "room/cursors"), (snap) => {
+      const data = snap.val() || {};
+      // Kapanan imleçleri temizle
+      Object.keys(cursorNodes).forEach(id => {
+        if (!data[id]) {
+          cursorNodes[id].remove();
+          delete cursorNodes[id];
+        }
+      });
+      // Güncelle
+      Object.entries(data).forEach(([id, pos]) => {
+        if (id === myId) return;
+        let el = cursorNodes[id];
+        if (!el) {
+          el = document.createElement("div");
+          el.className = "cursor";
+          el.style.color = pos.c;
+          el.style.background = pos.c;
+          cursorsEl.appendChild(el);
+          cursorNodes[id] = el;
+        }
+        el.style.left = `${pos.x * 100}%`;
+        el.style.top = `${pos.y * 100}%`;
+      });
+    });
+
+    // --- 4. ORTAK KAYDIRMA (SCROLL) SENKRONİZASYONU ---
+    let isRemoteScroll = false;
+    let lastScrollSent = 0;
+
+    window.addEventListener("scroll", () => {
+      if (isRemoteScroll) return;
+      const now = performance.now();
+      if (now - lastScrollSent < 60) return;
+      lastScrollSent = now;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      set(ref(db, "room/scroll"), {
+        ratio: +(window.scrollY / maxScroll).toFixed(3),
+        by: myId,
+        ts: Date.now()
+      });
+    }, { passive: true });
+
+    onValue(ref(db, "room/scroll"), (snap) => {
+      const data = snap.val();
+      if (!data || data.by === myId) return;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      isRemoteScroll = true;
+      window.scrollTo({ top: data.ratio * maxScroll, behavior: "auto" });
+      setTimeout(() => { isRemoteScroll = false; }, 80);
+    });
+  </script>
+</body>
+</html>
