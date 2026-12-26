@@ -114,57 +114,41 @@
 
   <div class="modal-backdrop" id="modal">
     <div class="modal">
-      <input id="fbKey" type="password" placeholder="1. Firebase API Key" />
+      <input id="fbKey" type="text" placeholder="1. Firebase API Key" />
       <input id="fbAppId" type="text" placeholder="2. Firebase App ID" />
-      <input id="gKey" type="password" placeholder="3. Yeni Google Search API Key" />
+      <input id="gKey" type="text" placeholder="3. Google API Key" />
       <input id="gCx" type="text" placeholder="4. Search Engine ID (cx)" />
       <button type="button" class="save-btn" id="saveCfg">✓</button>
     </div>
   </div>
 
   <script>
-    const DEFAULTS = {
-      fbKey: "",
-      fbAppId: "1:949590962361:web:0d60c1760a1ea708c52b68",
-      gKey: "",
-      gCx: "e32ab8bfcbee54bcd"
-    };
-
     const $ = (id) => document.getElementById(id);
+    const STORAGE_KEY = "teklerrmi_search_cfg_v1";
+
     const loadCfg = () => {
-      try {
-        return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("cfg_v1") || "{}") };
-      } catch {
-        return { ...DEFAULTS };
-      }
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+      catch { return {}; }
     };
 
-    let cfg = loadCfg();
+    const cfg = loadCfg();
+    $("fbKey").value = cfg.fbKey || "";
+    $("fbAppId").value = cfg.fbAppId || "";
+    $("gKey").value = cfg.gKey || "";
+    $("gCx").value = cfg.gCx || "e32ab8bfcbee54bcd";
 
-    const syncModal = () => {
-      $("fbKey").value = cfg.fbKey;
-      $("fbAppId").value = cfg.fbAppId;
-      $("gKey").value = cfg.gKey;
-      $("gCx").value = cfg.gCx;
-    };
-
-    $("openModal").onclick = () => {
-      syncModal();
-      $("modal").classList.add("open");
-    };
-
+    $("openModal").onclick = () => $("modal").classList.add("open");
     $("modal").onclick = (e) => {
       if (e.target === $("modal")) $("modal").classList.remove("open");
     };
-
     $("saveCfg").onclick = () => {
-      cfg = {
+      const next = {
         fbKey: $("fbKey").value.trim(),
         fbAppId: $("fbAppId").value.trim(),
         gKey: $("gKey").value.trim(),
-        gCx: $("gCx").value.trim()
+        gCx: $("gCx").value.trim() || "e32ab8bfcbee54bcd",
       };
-      localStorage.setItem("cfg_v1", JSON.stringify(cfg));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       $("modal").classList.remove("open");
       $("status").textContent = "Ayarlar kaydedildi.";
     };
@@ -175,42 +159,52 @@
       $("results").innerHTML = "";
       if (!query) return;
 
-      if (!cfg.gKey || !cfg.gCx) {
-        $("status").textContent = "Eksik ayar: ⚙ butonundan 3. kutuya yeni Google API Key gir.";
+      const current = loadCfg();
+      const apiKey = current.gKey || $("gKey").value.trim();
+      const cx = current.gCx || $("gCx").value.trim() || "e32ab8bfcbee54bcd";
+
+      if (!apiKey) {
+        $("status").textContent = "HATA: 3. kutuda Google API Key boş.";
         return;
       }
 
       $("status").textContent = "Aranıyor...";
       const url =
         "https://www.googleapis.com/customsearch/v1?key=" +
-        encodeURIComponent(cfg.gKey) +
+        encodeURIComponent(apiKey) +
         "&cx=" +
-        encodeURIComponent(cfg.gCx) +
+        encodeURIComponent(cx) +
         "&q=" +
         encodeURIComponent(query);
 
       try {
         const res = await fetch(url);
-        const data = await res.json();
+        const raw = await res.text();
+        let data = null;
+        try { data = JSON.parse(raw); } catch {}
+
         if (!res.ok) {
-          const msg = data?.error?.message || "Bilinmeyen hata";
-          const reason = data?.error?.errors?.[0]?.reason || "";
-          $("status").textContent = `HTTP ${res.status} (${reason}): ${msg}`;
+          const err = data?.error || {};
+          const first = err?.errors?.[0] || {};
+          $("status").textContent = [
+            `HTTP ${res.status} (${err.status || "error"})`,
+            `reason: ${first.reason || "yok"}`,
+            `domain: ${first.domain || "yok"}`,
+            `message: ${err.message || raw}`
+          ].join("\n");
           return;
         }
 
-        const items = data.items || [];
+        const items = data?.items || [];
         $("status").textContent = items.length ? "" : "Sonuç bulunamadı.";
         $("results").innerHTML = items
-          .map(
-            (item) => `
-              <article class="card">
-                <a href="${item.link}" target="_blank" rel="noopener noreferrer">${item.title}</a>
-                <div class="url">${item.link}</div>
-                <p>${item.snippet || ""}</p>
-              </article>
-            `
-          )
+          .map((item) => `
+            <article class="card">
+              <a href="${item.link}" target="_blank" rel="noopener noreferrer">${item.title}</a>
+              <div class="url">${item.displayLink || item.link}</div>
+              <p>${item.snippet || ""}</p>
+            </article>
+          `)
           .join("");
       } catch (err) {
         $("status").textContent = "Ağ/Fetch hatası: " + (err?.message || err);
