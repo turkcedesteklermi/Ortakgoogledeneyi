@@ -13,7 +13,6 @@
       overflow-x: hidden;
       min-height: 100vh;
     }
-    /* Üst Minimal Bar */
     .topbar {
       position: fixed;
       top: 0; left: 0; right: 0;
@@ -72,8 +71,6 @@
       background: #22c55e;
       box-shadow: 0 0 8px #22c55e;
     }
-
-    /* Ana İçerik Alanı */
     .stage {
       margin-top: 72px;
       padding: 16px;
@@ -110,8 +107,6 @@
       color: #a1a1aa;
       line-height: 1.5;
     }
-
-    /* Canlı İmleçler */
     #cursors {
       position: fixed;
       inset: 0;
@@ -149,28 +144,25 @@
     <div class="empty-state">◎</div>
   </main>
 
-  <!-- Firebase SDK (Modüler) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getDatabase, ref, set, onValue, onDisconnect, remove, serverTimestamp
+      getDatabase, ref, set, onValue, onDisconnect, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    // 🔧 BURAYA KENDİ FIREBASE CONFIG BİLGİLERİNİ YAPIŞTIR
     const firebaseConfig = {
-      apiKey: "API_KEY",
-      authDomain: "PROJE.firebaseapp.com",
-      databaseURL: "https://PROJE-default-rtdb.firebaseio.com",
-      projectId: "PROJE",
-      storageBucket: "PROJE.appspot.com",
-      messagingSenderId: "ID",
-      appId: "APP_ID"
+      apiKey: "AIzaSyA_Q7bsFrkhKStZma1mp6iC8uRbLG2N2Qo",
+      authDomain: "ortakgogul.firebaseapp.com",
+      databaseURL: "https://ortakgogul-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "ortakgogul",
+      storageBucket: "ortakgogul.firebasestorage.app",
+      messagingSenderId: "949590962361",
+      appId: "1:949590962361:web:0d60c1760a1ea708c52b68"
     };
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    // Rastgele kullanıcı kimliği ve rengi
     const myId = "u_" + Math.random().toString(36).slice(2, 9);
     const myColor = `hsl(${Math.floor(Math.random() * 360)}, 85%, 60%)`;
 
@@ -180,7 +172,6 @@
     const onlineCountEl = document.getElementById("onlineCount");
     const cursorsEl = document.getElementById("cursors");
 
-    // --- 1. ÇEVRİMİÇİ KULLANICI SAYACI ---
     const myPresenceRef = ref(db, `room/users/${myId}`);
     set(myPresenceRef, { color: myColor, ts: serverTimestamp() });
     onDisconnect(myPresenceRef).remove();
@@ -190,7 +181,6 @@
       onlineCountEl.textContent = Object.keys(users).length;
     });
 
-    // --- 2. ORTAK ARAMA (CANLI YAZI & SONUÇLAR) ---
     let typingTimer;
     queryInput.addEventListener("input", () => {
       clearTimeout(typingTimer);
@@ -240,7 +230,6 @@
           </div>
         `).join("");
 
-        // Karta tıklanınca herkeste o linkin önizlemesi/açılması için olay
         document.querySelectorAll(".result-card").forEach(card => {
           card.addEventListener("click", () => {
             const title = card.dataset.title;
@@ -252,14 +241,13 @@
       }
     }
 
-    // --- 3. DÜŞÜK GECİKMELİ İMLEÇ SENKRONİZASYONU ---
     const myCursorRef = ref(db, `room/cursors/${myId}`);
     onDisconnect(myCursorRef).remove();
 
     let lastCursorSent = 0;
     function sendCursor(x, y) {
       const now = performance.now();
-      if (now - lastCursorSent < 33) return; // ~30fps, gecikme yok ve kota dostu
+      if (now - lastCursorSent < 33) return;
       lastCursorSent = now;
       set(myCursorRef, {
         x: +(x / window.innerWidth).toFixed(3),
@@ -276,14 +264,12 @@
     const cursorNodes = {};
     onValue(ref(db, "room/cursors"), (snap) => {
       const data = snap.val() || {};
-      // Kapanan imleçleri temizle
       Object.keys(cursorNodes).forEach(id => {
         if (!data[id]) {
           cursorNodes[id].remove();
           delete cursorNodes[id];
         }
       });
-      // Güncelle
       Object.entries(data).forEach(([id, pos]) => {
         if (id === myId) return;
         let el = cursorNodes[id];
@@ -300,7 +286,6 @@
       });
     });
 
-    // --- 4. ORTAK KAYDIRMA (SCROLL) SENKRONİZASYONU ---
     let isRemoteScroll = false;
     let lastScrollSent = 0;
 
