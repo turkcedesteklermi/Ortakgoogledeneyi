@@ -124,6 +124,7 @@
     const $ = (id) => document.getElementById(id);
     const STORAGE_KEY = "teklerrmi_search_cfg_v1";
     const DEFAULT_CX = "e32ab8bfcbee54bcd";
+    const BLOCKED_HOSTS = ["wikipedia.org", "m.wikipedia.org", "tr.wikipedia.org"];
 
     const loadCfg = () => {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
@@ -138,8 +139,33 @@
     $("gKey").value = cfg.gKey || "";
     $("gCx").value = activeCx;
 
-    let pendingQuery = new URLSearchParams(location.search).get("q") || "";
+    const rawUrlQuery = new URLSearchParams(location.search).get("q") || "";
+    let pendingQuery = rawUrlQuery.replace(/\s*-site:wikipedia\.org/gi, "").trim();
     if (pendingQuery) $("q").value = pendingQuery;
+
+    function filterBlockedResults() {
+      const cards = document.querySelectorAll(".gsc-webResult.gsc-result");
+      let hiddenCount = 0;
+
+      cards.forEach((card) => {
+        const linkEl = card.querySelector("a.gs-title, .gs-visibleUrl");
+        const text = (linkEl?.href || linkEl?.textContent || card.textContent || "").toLowerCase();
+        const isBlocked = BLOCKED_HOSTS.some((host) => text.includes(host));
+
+        if (isBlocked) {
+          card.style.display = "none";
+          hiddenCount += 1;
+        }
+      });
+
+      if (hiddenCount > 0) {
+        $("status").textContent = `${hiddenCount} Wikipedia sonucu gizlendi.`;
+      }
+    }
+
+    const cseWrap = document.querySelector(".cse-wrap");
+    const observer = new MutationObserver(() => filterBlockedResults());
+    observer.observe(cseWrap, { childList: true, subtree: true });
 
     window.__gcse = {
       parsetags: "explicit",
@@ -195,9 +221,10 @@
     }
 
     function runGoogleSearch(query) {
-      const clean = query.trim();
+      const clean = query.replace(/\s*-site:wikipedia\.org/gi, "").trim();
       if (!clean) return;
       pendingQuery = clean;
+      $("q").value = clean;
 
       const url = new URL(location.href);
       url.searchParams.set("q", clean);
@@ -210,7 +237,10 @@
         const el = getCseElement();
         if (el && typeof el.execute === "function") {
           $("status").textContent = "";
-          el.execute(clean);
+          const filteredQuery = `${clean} -site:wikipedia.org`;
+          el.execute(filteredQuery);
+          setTimeout(filterBlockedResults, 400);
+          setTimeout(filterBlockedResults, 1200);
           return;
         }
         tries += 1;
