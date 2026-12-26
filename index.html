@@ -17,13 +17,13 @@
       position: fixed;
       top: 0; left: 0; right: 0;
       height: 58px;
-      background: rgba(18, 18, 22, 0.92);
+      background: rgba(18, 18, 22, 0.94);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid #26262e;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 0 12px;
+      gap: 8px;
+      padding: 0 10px;
       z-index: 1000;
     }
     .search-box {
@@ -33,7 +33,8 @@
       background: #1a1a21;
       border: 1px solid #2e2e38;
       border-radius: 999px;
-      padding: 4px 12px;
+      padding: 3px 10px;
+      min-width: 0;
     }
     .search-box input {
       flex: 1;
@@ -43,23 +44,36 @@
       font-size: 15px;
       outline: none;
       padding: 6px;
+      min-width: 0;
     }
     .search-box button {
       background: #3b82f6;
       border: none;
       color: #fff;
       border-radius: 999px;
-      padding: 6px 14px;
+      padding: 6px 12px;
       font-weight: 600;
       cursor: pointer;
     }
+    .icon-btn {
+      background: #1a1a21;
+      border: 1px solid #2e2e38;
+      color: #e4e4e7;
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { border-color: #3b82f6; }
     .badge {
       display: flex;
       align-items: center;
       gap: 6px;
       background: #1a1a21;
       border: 1px solid #2e2e38;
-      padding: 6px 12px;
+      padding: 6px 10px;
       border-radius: 999px;
       font-size: 13px;
       font-weight: 600;
@@ -107,6 +121,37 @@
       font-size: 14px;
       color: #a1a1aa;
       line-height: 1.5;
+    }
+    .doc-panel {
+      background: #131318;
+      border: 1px solid #2f3b52;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .doc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #26262e;
+      padding-bottom: 10px;
+    }
+    .doc-header h2 {
+      font-size: 20px;
+      color: #93c5fd;
+    }
+    .doc-body {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #e4e4e7;
+      white-space: pre-wrap;
+    }
+    .doc-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
     }
     #cursors {
       position: fixed;
@@ -173,6 +218,7 @@
       <input id="queryInput" type="text" placeholder="🔍" autocomplete="off" />
       <button type="submit">→</button>
     </form>
+    <button class="icon-btn" id="googleBtn" type="button" title="Google">G</button>
     <div class="badge" id="cfgBtn" title="Config">
       <span class="dot"></span>
       <span id="onlineCount">1</span>
@@ -196,7 +242,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getDatabase, ref, set, onValue, onDisconnect, serverTimestamp
+      getDatabase, ref, set, remove, onValue, onDisconnect, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const STORAGE_KEY = "ortakgogul_fb_cfg_v1";
@@ -257,9 +303,13 @@
 
     const queryInput = document.getElementById("queryInput");
     const searchForm = document.getElementById("searchForm");
+    const googleBtn = document.getElementById("googleBtn");
     const resultsEl = document.getElementById("results");
     const onlineCountEl = document.getElementById("onlineCount");
     const cursorsEl = document.getElementById("cursors");
+
+    let currentQuery = "";
+    let lastItems = [];
 
     const myPresenceRef = ref(db, `room/users/${myId}`);
     set(myPresenceRef, { color: myColor, ts: serverTimestamp() });
@@ -268,6 +318,14 @@
     onValue(ref(db, "room/users"), (snap) => {
       const users = snap.val() || {};
       onlineCountEl.textContent = Object.keys(users).length;
+    });
+
+    googleBtn.addEventListener("click", () => {
+      const q = queryInput.value.trim() || currentQuery;
+      const url = q
+        ? `https://www.google.com/search?q=${encodeURIComponent(q)}`
+        : "https://www.google.com/";
+      window.open(url, "_blank", "noopener,noreferrer");
     });
 
     let typingTimer;
@@ -285,18 +343,29 @@
       }
     });
 
-    searchForm.addEventListener("submit", async (e) => {
+    searchForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const q = queryInput.value.trim();
       if (!q) return;
+      remove(ref(db, "room/doc"));
       set(ref(db, "room/search"), { q, by: myId, ts: Date.now() });
     });
 
     onValue(ref(db, "room/search"), async (snap) => {
       const data = snap.val();
       if (!data || !data.q) return;
+      currentQuery = data.q;
       queryInput.value = data.q;
       await fetchResults(data.q);
+    });
+
+    onValue(ref(db, "room/doc"), (snap) => {
+      const doc = snap.val();
+      if (!doc) {
+        if (lastItems.length) renderResults(lastItems);
+        return;
+      }
+      renderDoc(doc);
     });
 
     async function fetchResults(q) {
@@ -305,29 +374,80 @@
         const url = `https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&utf8=&format=json&origin=*&srlimit=12`;
         const res = await fetch(url);
         const json = await res.json();
-        const items = json?.query?.search || [];
+        lastItems = json?.query?.search || [];
 
-        if (!items.length) {
+        if (!lastItems.length) {
           resultsEl.innerHTML = `<div class="empty-state">∅</div>`;
           return;
         }
-
-        resultsEl.innerHTML = items.map(item => `
-          <div class="result-card" data-title="${item.title.replace(/"/g, '&quot;')}">
-            <h3>${item.title}</h3>
-            <p>${item.snippet.replace(/<[^>]+>/g, "")}...</p>
-          </div>
-        `).join("");
-
-        document.querySelectorAll(".result-card").forEach(card => {
-          card.addEventListener("click", () => {
-            const title = card.dataset.title;
-            window.open(`https://tr.wikipedia.org/wiki/${encodeURIComponent(title)}`, "_blank");
-          });
-        });
+        renderResults(lastItems);
       } catch {
         resultsEl.innerHTML = `<div class="empty-state">!</div>`;
       }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderResults(items) {
+      resultsEl.innerHTML = items.map(item => `
+        <div class="result-card" data-title="${escapeHtml(item.title)}">
+          <h3>${escapeHtml(item.title)}</h3>
+          <p>${escapeHtml((item.snippet || "").replace(/<[^>]+>/g, ""))}...</p>
+        </div>
+      `).join("");
+
+      document.querySelectorAll(".result-card").forEach(card => {
+        card.addEventListener("click", async () => {
+          const title = card.dataset.title;
+          const summary = await fetchSummary(title);
+          set(ref(db, "room/doc"), {
+            title,
+            text: summary,
+            by: myId,
+            ts: Date.now()
+          });
+        });
+      });
+    }
+
+    async function fetchSummary(title) {
+      try {
+        const url = `https://tr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        return json?.extract || "∅";
+      } catch {
+        return "!";
+      }
+    }
+
+    function renderDoc(doc) {
+      resultsEl.innerHTML = `
+        <div class="doc-panel">
+          <div class="doc-header">
+            <h2>${escapeHtml(doc.title)}</h2>
+            <button class="icon-btn" id="closeDocBtn" type="button">✕</button>
+          </div>
+          <div class="doc-body">${escapeHtml(doc.text)}</div>
+          <div class="doc-actions">
+            <button class="icon-btn" id="openDocGoogleBtn" type="button">G →</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("closeDocBtn").addEventListener("click", () => {
+        remove(ref(db, "room/doc"));
+      });
+
+      document.getElementById("openDocGoogleBtn").addEventListener("click", () => {
+        window.open(`https://www.google.com/search?q=${encodeURIComponent(doc.title)}`, "_blank", "noopener,noreferrer");
+      });
     }
 
     const myCursorRef = ref(db, `room/cursors/${myId}`);
