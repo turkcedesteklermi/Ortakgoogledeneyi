@@ -18,7 +18,7 @@
       display: flex;
       gap: 8px;
       max-width: 720px;
-      margin: 0 auto 20px;
+      margin: 0 auto 16px;
     }
     input {
       flex: 1;
@@ -42,42 +42,37 @@
     .gear { background: #23272e; }
     .status {
       max-width: 720px;
-      margin: 0 auto 14px;
-      color: #ff6b6b;
+      margin: 0 auto 12px;
+      color: #9fb3c8;
       font-family: monospace;
-      white-space: pre-wrap;
       font-size: 13px;
+      white-space: pre-wrap;
     }
-    .results {
+    .cse-wrap {
       max-width: 720px;
       margin: 0 auto;
-      display: grid;
-      gap: 12px;
-    }
-    .card {
       background: #14161a;
       border: 1px solid #242830;
-      border-radius: 14px;
-      padding: 14px;
+      border-radius: 16px;
+      padding: 12px;
     }
-    .card a {
-      color: #7ab8ff;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 16px;
+    .gsc-control-cse,
+    .gsc-control-cse .gsc-table-result {
+      background: transparent !important;
+      border: 0 !important;
+      padding: 0 !important;
     }
-    .card .url {
-      color: #8b949e;
-      font-size: 12px;
-      margin: 4px 0 8px;
-      word-break: break-all;
+    .gsc-search-box { display: none !important; }
+    .gsc-webResult.gsc-result {
+      background: #171a20 !important;
+      border: 1px solid #262b34 !important;
+      border-radius: 12px !important;
+      padding: 12px !important;
+      margin-bottom: 10px !important;
     }
-    .card p {
-      margin: 0;
-      color: #d0d7de;
-      font-size: 14px;
-      line-height: 1.45;
-    }
+    .gs-title a.gs-title { color: #7ab8ff !important; text-decoration: none !important; }
+    .gs-snippet { color: #d0d7de !important; }
+    .gs-visibleUrl { color: #8b949e !important; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -86,6 +81,7 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
+      z-index: 999;
     }
     .modal-backdrop.open { display: flex; }
     .modal {
@@ -110,13 +106,15 @@
   </form>
 
   <div class="status" id="status"></div>
-  <div class="results" id="results"></div>
+  <div class="cse-wrap">
+    <div class="gcse-searchresults-only" data-gname="results" data-queryParameterName="q"></div>
+  </div>
 
   <div class="modal-backdrop" id="modal">
     <div class="modal">
       <input id="fbKey" type="text" placeholder="1. Firebase API Key" />
       <input id="fbAppId" type="text" placeholder="2. Firebase App ID" />
-      <input id="gKey" type="text" placeholder="3. Google API Key" />
+      <input id="gKey" type="text" placeholder="3. Google API Key (CSE widget'ta gerekmez)" />
       <input id="gCx" type="text" placeholder="4. Search Engine ID (cx)" />
       <button type="button" class="save-btn" id="saveCfg">✓</button>
     </div>
@@ -125,6 +123,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const STORAGE_KEY = "teklerrmi_search_cfg_v1";
+    const DEFAULT_CX = "e32ab8bfcbee54bcd";
 
     const loadCfg = () => {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
@@ -132,10 +131,38 @@
     };
 
     const cfg = loadCfg();
+    const activeCx = (cfg.gCx || DEFAULT_CX).trim() || DEFAULT_CX;
+
     $("fbKey").value = cfg.fbKey || "";
     $("fbAppId").value = cfg.fbAppId || "";
     $("gKey").value = cfg.gKey || "";
-    $("gCx").value = cfg.gCx || "e32ab8bfcbee54bcd";
+    $("gCx").value = activeCx;
+
+    let pendingQuery = new URLSearchParams(location.search).get("q") || "";
+    if (pendingQuery) $("q").value = pendingQuery;
+
+    window.__gcse = {
+      parsetags: "explicit",
+      callback: () => {
+        if (window.google?.search?.cse?.element?.render) {
+          google.search.cse.element.render({
+            div: document.querySelector(".gcse-searchresults-only"),
+            tag: "searchresults-only",
+            gname: "results",
+            attributes: { queryParameterName: "q" }
+          });
+        }
+        if (pendingQuery) runGoogleSearch(pendingQuery);
+      }
+    };
+
+    const cseScript = document.createElement("script");
+    cseScript.async = true;
+    cseScript.src = "https://cse.google.com/cse.js?cx=" + encodeURIComponent(activeCx);
+    cseScript.onerror = () => {
+      $("status").textContent = "CSE betiği yüklenemedi (cx: " + activeCx + ").";
+    };
+    document.head.appendChild(cseScript);
 
     $("openModal").onclick = () => $("modal").classList.add("open");
     $("modal").onclick = (e) => {
@@ -146,69 +173,59 @@
         fbKey: $("fbKey").value.trim(),
         fbAppId: $("fbAppId").value.trim(),
         gKey: $("gKey").value.trim(),
-        gCx: $("gCx").value.trim() || "e32ab8bfcbee54bcd",
+        gCx: ($("gCx").value.trim() || DEFAULT_CX),
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       $("modal").classList.remove("open");
-      $("status").textContent = "Ayarlar kaydedildi.";
+      location.reload();
     };
 
-    $("searchForm").onsubmit = async (e) => {
-      e.preventDefault();
-      const query = $("q").value.trim();
-      $("results").innerHTML = "";
-      if (!query) return;
-
-      const current = loadCfg();
-      const apiKey = current.gKey || $("gKey").value.trim();
-      const cx = current.gCx || $("gCx").value.trim() || "e32ab8bfcbee54bcd";
-
-      if (!apiKey) {
-        $("status").textContent = "HATA: 3. kutuda Google API Key boş.";
-        return;
+    function getCseElement() {
+      const api = window.google?.search?.cse?.element;
+      if (!api) return null;
+      if (typeof api.getElement === "function") {
+        const byName = api.getElement("results");
+        if (byName) return byName;
       }
+      if (typeof api.getAllElements === "function") {
+        const list = Object.values(api.getAllElements() || {});
+        if (list.length) return list[0];
+      }
+      return null;
+    }
+
+    function runGoogleSearch(query) {
+      const clean = query.trim();
+      if (!clean) return;
+      pendingQuery = clean;
+
+      const url = new URL(location.href);
+      url.searchParams.set("q", clean);
+      history.replaceState(null, "", url.toString());
 
       $("status").textContent = "Aranıyor...";
-      const url =
-        "https://www.googleapis.com/customsearch/v1?key=" +
-        encodeURIComponent(apiKey) +
-        "&cx=" +
-        encodeURIComponent(cx) +
-        "&q=" +
-        encodeURIComponent(query);
 
-      try {
-        const res = await fetch(url);
-        const raw = await res.text();
-        let data = null;
-        try { data = JSON.parse(raw); } catch {}
-
-        if (!res.ok) {
-          const err = data?.error || {};
-          const first = err?.errors?.[0] || {};
-          $("status").textContent = [
-            `HTTP ${res.status} (${err.status || "error"})`,
-            `reason: ${first.reason || "yok"}`,
-            `domain: ${first.domain || "yok"}`,
-            `message: ${err.message || raw}`
-          ].join("\n");
+      let tries = 0;
+      const tick = () => {
+        const el = getCseElement();
+        if (el && typeof el.execute === "function") {
+          $("status").textContent = "";
+          el.execute(clean);
           return;
         }
+        tries += 1;
+        if (tries < 35) {
+          setTimeout(tick, 200);
+        } else {
+          $("status").textContent = "CSE motoru yüklenemedi. Panelde cx (" + activeCx + ") ayarını kontrol et.";
+        }
+      };
+      tick();
+    }
 
-        const items = data?.items || [];
-        $("status").textContent = items.length ? "" : "Sonuç bulunamadı.";
-        $("results").innerHTML = items
-          .map((item) => `
-            <article class="card">
-              <a href="${item.link}" target="_blank" rel="noopener noreferrer">${item.title}</a>
-              <div class="url">${item.displayLink || item.link}</div>
-              <p>${item.snippet || ""}</p>
-            </article>
-          `)
-          .join("");
-      } catch (err) {
-        $("status").textContent = "Ağ/Fetch hatası: " + (err?.message || err);
-      }
+    $("searchForm").onsubmit = (e) => {
+      e.preventDefault();
+      runGoogleSearch($("q").value);
     };
   </script>
 </body>
