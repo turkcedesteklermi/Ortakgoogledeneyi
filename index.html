@@ -12,13 +12,13 @@
       background: #0b0c0e;
       color: #f1f3f5;
       font-family: system-ui, -apple-system, sans-serif;
-      padding: 20px;
+      padding: 16px;
     }
     .bar {
       display: flex;
       gap: 8px;
-      max-width: 720px;
-      margin: 0 auto 16px;
+      max-width: 900px;
+      margin: 0 auto 12px;
     }
     input {
       flex: 1;
@@ -40,16 +40,19 @@
       background: #2b6cb0;
     }
     .gear { background: #23272e; }
-    .status {
-      max-width: 720px;
+    .meta {
+      max-width: 900px;
       margin: 0 auto 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       color: #9fb3c8;
       font-family: monospace;
       font-size: 13px;
-      white-space: pre-wrap;
     }
+    .meta a { color: #7ab8ff; text-decoration: none; }
     .cse-wrap {
-      max-width: 720px;
+      max-width: 900px;
       margin: 0 auto;
       background: #14161a;
       border: 1px solid #242830;
@@ -73,6 +76,51 @@
     .gs-title a.gs-title { color: #7ab8ff !important; text-decoration: none !important; }
     .gs-snippet { color: #d0d7de !important; }
     .gs-visibleUrl { color: #8b949e !important; }
+
+    /* Sayfa içi tarayıcı / viewer */
+    .viewer {
+      position: fixed;
+      inset: 0;
+      background: #0b0c0e;
+      display: none;
+      flex-direction: column;
+      z-index: 1000;
+    }
+    .viewer.open { display: flex; }
+    .viewer-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #14161a;
+      border-bottom: 1px solid #242830;
+    }
+    .viewer-url {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: monospace;
+      font-size: 13px;
+      color: #9fb3c8;
+    }
+    .viewer-top a, .viewer-top button {
+      background: #23272e;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .viewer iframe {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      background: #fff;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -81,7 +129,7 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      z-index: 999;
+      z-index: 1100;
     }
     .modal-backdrop.open { display: flex; }
     .modal {
@@ -105,17 +153,28 @@
     <button type="button" class="gear" id="openModal">⚙</button>
   </form>
 
-  <div class="status" id="status"></div>
+  <div class="meta">
+    <span id="status"></span>
+    <a id="googleDirect" href="https://www.google.com" target="_blank" rel="noopener">google.com</a>
+  </div>
+
   <div class="cse-wrap">
     <div class="gcse-searchresults-only" data-gname="results" data-queryParameterName="q"></div>
   </div>
 
+  <!-- İçeride açma paneli -->
+  <div class="viewer" id="viewer">
+    <div class="viewer-top">
+      <button type="button" id="closeViewer">← Geri</button>
+      <div class="viewer-url" id="viewerUrl"></div>
+      <a id="viewerExternal" href="#" target="_blank" rel="noopener">Dışarıda Aç ↗</a>
+    </div>
+    <iframe id="viewerFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+  </div>
+
   <div class="modal-backdrop" id="modal">
     <div class="modal">
-      <input id="fbKey" type="text" placeholder="1. Firebase API Key" />
-      <input id="fbAppId" type="text" placeholder="2. Firebase App ID" />
-      <input id="gKey" type="text" placeholder="3. Google API Key (CSE widget'ta gerekmez)" />
-      <input id="gCx" type="text" placeholder="4. Search Engine ID (cx)" />
+      <input id="gCx" type="text" placeholder="Search Engine ID (cx)" />
       <button type="button" class="save-btn" id="saveCfg">✓</button>
     </div>
   </div>
@@ -124,7 +183,6 @@
     const $ = (id) => document.getElementById(id);
     const STORAGE_KEY = "teklerrmi_search_cfg_v1";
     const DEFAULT_CX = "e32ab8bfcbee54bcd";
-    const BLOCKED_HOSTS = ["wikipedia.org", "m.wikipedia.org", "tr.wikipedia.org"];
 
     const loadCfg = () => {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
@@ -133,39 +191,37 @@
 
     const cfg = loadCfg();
     const activeCx = (cfg.gCx || DEFAULT_CX).trim() || DEFAULT_CX;
-
-    $("fbKey").value = cfg.fbKey || "";
-    $("fbAppId").value = cfg.fbAppId || "";
-    $("gKey").value = cfg.gKey || "";
     $("gCx").value = activeCx;
 
-    const rawUrlQuery = new URLSearchParams(location.search).get("q") || "";
-    let pendingQuery = rawUrlQuery.replace(/\s*-site:wikipedia\.org/gi, "").trim();
-    if (pendingQuery) $("q").value = pendingQuery;
-
-    function filterBlockedResults() {
-      const cards = document.querySelectorAll(".gsc-webResult.gsc-result");
-      let hiddenCount = 0;
-
-      cards.forEach((card) => {
-        const linkEl = card.querySelector("a.gs-title, .gs-visibleUrl");
-        const text = (linkEl?.href || linkEl?.textContent || card.textContent || "").toLowerCase();
-        const isBlocked = BLOCKED_HOSTS.some((host) => text.includes(host));
-
-        if (isBlocked) {
-          card.style.display = "none";
-          hiddenCount += 1;
-        }
-      });
-
-      if (hiddenCount > 0) {
-        $("status").textContent = `${hiddenCount} Wikipedia sonucu gizlendi.`;
-      }
+    function openInViewer(url) {
+      $("viewerUrl").textContent = url;
+      $("viewerExternal").href = url;
+      $("viewerFrame").src = url;
+      $("viewer").classList.add("open");
     }
 
-    const cseWrap = document.querySelector(".cse-wrap");
-    const observer = new MutationObserver(() => filterBlockedResults());
-    observer.observe(cseWrap, { childList: true, subtree: true });
+    $("closeViewer").onclick = () => {
+      $("viewer").classList.remove("open");
+      $("viewerFrame").src = "about:blank";
+    };
+
+    // Arama sonuçlarındaki tıklamaları yakalayıp içeride açmayı dene
+    document.querySelector(".cse-wrap").addEventListener("click", (e) => {
+      const link = e.target.closest("a.gs-title");
+      if (!link || !link.href) return;
+      const targetUrl = link.getAttribute("data-ctorig") || link.href;
+      if (targetUrl.startsWith("http")) {
+        e.preventDefault();
+        e.stopPropagation();
+        openInViewer(targetUrl);
+      }
+    }, true);
+
+    let pendingQuery = new URLSearchParams(location.search).get("q") || "";
+    if (pendingQuery) {
+      $("q").value = pendingQuery;
+      $("googleDirect").href = "https://www.google.com/search?q=" + encodeURIComponent(pendingQuery);
+    }
 
     window.__gcse = {
       parsetags: "explicit",
@@ -185,23 +241,13 @@
     const cseScript = document.createElement("script");
     cseScript.async = true;
     cseScript.src = "https://cse.google.com/cse.js?cx=" + encodeURIComponent(activeCx);
-    cseScript.onerror = () => {
-      $("status").textContent = "CSE betiği yüklenemedi (cx: " + activeCx + ").";
-    };
+    cseScript.onerror = () => { $("status").textContent = "CSE betiği yüklenemedi."; };
     document.head.appendChild(cseScript);
 
     $("openModal").onclick = () => $("modal").classList.add("open");
-    $("modal").onclick = (e) => {
-      if (e.target === $("modal")) $("modal").classList.remove("open");
-    };
+    $("modal").onclick = (e) => { if (e.target === $("modal")) $("modal").classList.remove("open"); };
     $("saveCfg").onclick = () => {
-      const next = {
-        fbKey: $("fbKey").value.trim(),
-        fbAppId: $("fbAppId").value.trim(),
-        gKey: $("gKey").value.trim(),
-        gCx: ($("gCx").value.trim() || DEFAULT_CX),
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ gCx: ($("gCx").value.trim() || DEFAULT_CX) }));
       $("modal").classList.remove("open");
       location.reload();
     };
@@ -221,34 +267,28 @@
     }
 
     function runGoogleSearch(query) {
-      const clean = query.replace(/\s*-site:wikipedia\.org/gi, "").trim();
+      const clean = query.trim();
       if (!clean) return;
       pendingQuery = clean;
       $("q").value = clean;
+      $("googleDirect").href = "https://www.google.com/search?q=" + encodeURIComponent(clean);
 
       const url = new URL(location.href);
       url.searchParams.set("q", clean);
       history.replaceState(null, "", url.toString());
 
       $("status").textContent = "Aranıyor...";
-
       let tries = 0;
       const tick = () => {
         const el = getCseElement();
         if (el && typeof el.execute === "function") {
           $("status").textContent = "";
-          const filteredQuery = `${clean} -site:wikipedia.org`;
-          el.execute(filteredQuery);
-          setTimeout(filterBlockedResults, 400);
-          setTimeout(filterBlockedResults, 1200);
+          el.execute(clean);
           return;
         }
         tries += 1;
-        if (tries < 35) {
-          setTimeout(tick, 200);
-        } else {
-          $("status").textContent = "CSE motoru yüklenemedi. Panelde cx (" + activeCx + ") ayarını kontrol et.";
-        }
+        if (tries < 35) setTimeout(tick, 200);
+        else $("status").textContent = "CSE motoru hazır olmadı.";
       };
       tick();
     }
