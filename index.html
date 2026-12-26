@@ -2,553 +2,220 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Ortak Ekran</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arama</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; }
     body {
-      background: #0d0d0f;
-      color: #f1f1f3;
-      font-family: system-ui, -apple-system, sans-serif;
-      overflow-x: hidden;
+      margin: 0;
       min-height: 100vh;
+      background: #0b0c0e;
+      color: #f1f3f5;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 20px;
     }
-    .topbar {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      height: 58px;
-      background: rgba(18, 18, 22, 0.94);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid #26262e;
+    .bar {
       display: flex;
-      align-items: center;
       gap: 8px;
-      padding: 0 10px;
-      z-index: 1000;
+      max-width: 720px;
+      margin: 0 auto 20px;
     }
-    .search-box {
+    input {
       flex: 1;
-      display: flex;
-      align-items: center;
-      background: #1a1a21;
-      border: 1px solid #2e2e38;
-      border-radius: 999px;
-      padding: 3px 10px;
-      min-width: 0;
-    }
-    .search-box input {
-      flex: 1;
-      background: transparent;
-      border: none;
+      background: #17191d;
       color: #fff;
-      font-size: 15px;
+      border: 1px solid #2b2f36;
+      border-radius: 999px;
+      padding: 12px 16px;
+      font-size: 16px;
       outline: none;
-      padding: 6px;
-      min-width: 0;
     }
-    .search-box button {
-      background: #3b82f6;
-      border: none;
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 0 18px;
+      font-size: 16px;
+      cursor: pointer;
       color: #fff;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-weight: 600;
-      cursor: pointer;
+      background: #2b6cb0;
     }
-    .icon-btn {
-      background: #1a1a21;
-      border: 1px solid #2e2e38;
-      color: #e4e4e7;
-      border-radius: 999px;
-      padding: 7px 11px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .icon-btn:hover { border-color: #3b82f6; }
-    .badge {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: #1a1a21;
-      border: 1px solid #2e2e38;
-      padding: 6px 10px;
-      border-radius: 999px;
+    .gear { background: #23272e; }
+    .status {
+      max-width: 720px;
+      margin: 0 auto 14px;
+      color: #ff6b6b;
+      font-family: monospace;
+      white-space: pre-wrap;
       font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
     }
-    .dot {
-      width: 8px; height: 8px;
-      border-radius: 50%;
-      background: #22c55e;
-      box-shadow: 0 0 8px #22c55e;
+    .results {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      gap: 12px;
     }
-    .stage {
-      margin-top: 72px;
-      padding: 16px;
-      max-width: 820px;
-      margin-left: auto;
-      margin-right: auto;
-      padding-bottom: 120px;
-    }
-    .empty-state {
-      text-align: center;
-      margin-top: 22vh;
-      opacity: 0.4;
-      font-size: 48px;
-      user-select: none;
-    }
-    .result-card {
-      background: #16161b;
-      border: 1px solid #26262e;
+    .card {
+      background: #14161a;
+      border: 1px solid #242830;
       border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 12px;
-      cursor: pointer;
-      transition: border-color 0.15s, transform 0.1s;
+      padding: 14px;
     }
-    .result-card:active { transform: scale(0.99); }
-    .result-card:hover { border-color: #3b82f6; }
-    .result-card .url {
+    .card a {
+      color: #7ab8ff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .card .url {
+      color: #8b949e;
       font-size: 12px;
-      color: #86efac;
-      margin-bottom: 4px;
+      margin: 4px 0 8px;
       word-break: break-all;
     }
-    .result-card h3 {
-      font-size: 17px;
-      color: #60a5fa;
-      margin-bottom: 6px;
-    }
-    .result-card p {
+    .card p {
+      margin: 0;
+      color: #d0d7de;
       font-size: 14px;
-      color: #a1a1aa;
-      line-height: 1.5;
+      line-height: 1.45;
     }
-    .doc-panel {
-      background: #131318;
-      border: 1px solid #2f3b52;
-      border-radius: 16px;
-      padding: 18px;
-      margin-bottom: 16px;
-    }
-    .doc-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-      border-bottom: 1px solid #26262e;
-      padding-bottom: 10px;
-    }
-    .doc-header h2 {
-      font-size: 20px;
-      color: #93c5fd;
-    }
-    .doc-body {
-      font-size: 15px;
-      line-height: 1.65;
-      color: #e4e4e7;
-      white-space: pre-wrap;
-    }
-    .doc-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 14px;
-    }
-    #cursors {
+    .modal-backdrop {
       position: fixed;
       inset: 0;
-      pointer-events: none;
-      z-index: 999;
-    }
-    .cursor {
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-      transition: left 0.04s linear, top 0.04s linear;
-      box-shadow: 0 0 10px currentColor;
-      border: 2px solid #fff;
-    }
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.78);
+      background: rgba(0, 0, 0, 0.72);
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
-      z-index: 2000;
+      padding: 20px;
     }
-    .modal.open { display: flex; }
-    .modal-card {
+    .modal-backdrop.open { display: flex; }
+    .modal {
       width: 100%;
-      max-width: 420px;
-      background: #15151a;
-      border: 1px solid #2d2d37;
-      border-radius: 16px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      max-width: 440px;
+      background: #16181d;
+      border: 1px solid #2d323b;
+      border-radius: 20px;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
     }
-    .modal-card input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid #2e2e38;
-      background: #0d0d10;
-      color: #fff;
-      font-size: 14px;
-    }
-    .modal-card button {
-      padding: 10px;
-      border-radius: 10px;
-      border: none;
-      background: #3b82f6;
-      color: #fff;
-      font-weight: 600;
-      cursor: pointer;
-    }
+    .modal input { border-radius: 12px; font-size: 14px; }
+    .save-btn { height: 48px; border-radius: 12px; background: #3b82f6; font-size: 20px; }
   </style>
 </head>
 <body>
+  <form class="bar" id="searchForm">
+    <input id="q" type="text" placeholder="Ara..." autocomplete="off" />
+    <button type="submit">→</button>
+    <button type="button" class="gear" id="openModal">⚙</button>
+  </form>
 
-  <div class="topbar">
-    <form class="search-box" id="searchForm">
-      <input id="queryInput" type="text" placeholder="🔍" autocomplete="off" />
-      <button type="submit">→</button>
-    </form>
-    <button class="icon-btn" id="googleBtn" type="button" title="Google">G</button>
-    <div class="badge" id="cfgBtn" title="Config">
-      <span class="dot"></span>
-      <span id="onlineCount">1</span>
+  <div class="status" id="status"></div>
+  <div class="results" id="results"></div>
+
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <input id="fbKey" type="password" placeholder="1. Firebase API Key" />
+      <input id="fbAppId" type="text" placeholder="2. Firebase App ID" />
+      <input id="gKey" type="password" placeholder="3. Yeni Google Search API Key" />
+      <input id="gCx" type="text" placeholder="4. Search Engine ID (cx)" />
+      <button type="button" class="save-btn" id="saveCfg">✓</button>
     </div>
   </div>
 
-  <div id="cursors"></div>
-
-  <main class="stage" id="results">
-    <div class="empty-state">◎</div>
-  </main>
-
-  <div class="modal" id="cfgModal">
-    <div class="modal-card">
-      <input id="cfgKey" type="password" placeholder="Firebase API Key" autocomplete="off" />
-      <input id="cfgAppId" type="text" placeholder="Firebase App ID" autocomplete="off" />
-      <input id="cfgSearchKey" type="password" placeholder="Google Search API Key" autocomplete="off" />
-      <input id="cfgCx" type="text" placeholder="Search Engine ID (cx)" autocomplete="off" />
-      <button id="saveCfgBtn" type="button">✓</button>
-    </div>
-  </div>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getDatabase, ref, set, remove, onValue, onDisconnect, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-    const DEFAULT_CX = "927dace7aa76e49d2";
-    const STORAGE_KEY = "ortakgogul_fb_cfg_v2";
-    const modal = document.getElementById("cfgModal");
-    const cfgBtn = document.getElementById("cfgBtn");
-    const cfgKey = document.getElementById("cfgKey");
-    const cfgAppId = document.getElementById("cfgAppId");
-    const cfgSearchKey = document.getElementById("cfgSearchKey");
-    const cfgCx = document.getElementById("cfgCx");
-    const saveCfgBtn = document.getElementById("saveCfgBtn");
-
-    function getSavedCfg() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      } catch {
-        return null;
-      }
-    }
-
-    let saved = getSavedCfg();
-    if (!saved?.cx) {
-      saved = { ...(saved || {}), cx: DEFAULT_CX };
-    }
-    if (!saved?.apiKey || !saved?.appId) {
-      modal.classList.add("open");
-    }
-
-    function fillModal() {
-      cfgKey.value = saved?.apiKey || "";
-      cfgAppId.value = saved?.appId || "";
-      cfgSearchKey.value = saved?.searchKey || "";
-      cfgCx.value = saved?.cx || DEFAULT_CX;
-    }
-
-    cfgBtn.addEventListener("click", () => {
-      fillModal();
-      modal.classList.add("open");
-    });
-
-    saveCfgBtn.addEventListener("click", () => {
-      const apiKey = cfgKey.value.trim();
-      const appId = cfgAppId.value.trim();
-      const searchKey = cfgSearchKey.value.trim();
-      const cx = cfgCx.value.trim() || DEFAULT_CX;
-      if (!apiKey || !appId) return;
-      saved = { apiKey, appId, searchKey, cx };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-      modal.classList.remove("open");
-      location.reload();
-    });
-
-    if (!saved?.apiKey || !saved?.appId) {
-      throw new Error("Config required");
-    }
-
-    const firebaseConfig = {
-      apiKey: saved.apiKey,
-      authDomain: "ortakgogul.firebaseapp.com",
-      databaseURL: "https://ortakgogul-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "ortakgogul",
-      storageBucket: "ortakgogul.firebasestorage.app",
-      messagingSenderId: "949590962361",
-      appId: saved.appId
+  <script>
+    const DEFAULTS = {
+      fbKey: "",
+      fbAppId: "1:949590962361:web:0d60c1760a1ea708c52b68",
+      gKey: "",
+      gCx: "e32ab8bfcbee54bcd"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-
-    const myId = "u_" + Math.random().toString(36).slice(2, 9);
-    const myColor = `hsl(${Math.floor(Math.random() * 360)}, 85%, 60%)`;
-
-    const queryInput = document.getElementById("queryInput");
-    const searchForm = document.getElementById("searchForm");
-    const googleBtn = document.getElementById("googleBtn");
-    const resultsEl = document.getElementById("results");
-    const onlineCountEl = document.getElementById("onlineCount");
-    const cursorsEl = document.getElementById("cursors");
-
-    let currentQuery = "";
-    let lastItems = [];
-
-    const myPresenceRef = ref(db, `room/users/${myId}`);
-    set(myPresenceRef, { color: myColor, ts: serverTimestamp() });
-    onDisconnect(myPresenceRef).remove();
-
-    onValue(ref(db, "room/users"), (snap) => {
-      const users = snap.val() || {};
-      onlineCountEl.textContent = Object.keys(users).length;
-    });
-
-    googleBtn.addEventListener("click", () => {
-      const q = queryInput.value.trim() || currentQuery;
-      const url = q
-        ? `https://www.google.com/search?q=${encodeURIComponent(q)}`
-        : "https://www.google.com/";
-      window.open(url, "_blank", "noopener,noreferrer");
-    });
-
-    let typingTimer;
-    queryInput.addEventListener("input", () => {
-      clearTimeout(typingTimer);
-      typingTimer = setTimeout(() => {
-        set(ref(db, "room/typing"), { text: queryInput.value, by: myId, ts: Date.now() });
-      }, 40);
-    });
-
-    onValue(ref(db, "room/typing"), (snap) => {
-      const data = snap.val();
-      if (data && data.by !== myId && document.activeElement !== queryInput) {
-        queryInput.value = data.text || "";
-      }
-    });
-
-    searchForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const q = queryInput.value.trim();
-      if (!q) return;
-      remove(ref(db, "room/doc"));
-      set(ref(db, "room/search"), { q, by: myId, ts: Date.now() });
-    });
-
-    onValue(ref(db, "room/search"), async (snap) => {
-      const data = snap.val();
-      if (!data || !data.q) return;
-      currentQuery = data.q;
-      queryInput.value = data.q;
-      await fetchGoogleResults(data.q);
-    });
-
-    onValue(ref(db, "room/doc"), (snap) => {
-      const doc = snap.val();
-      if (!doc) {
-        if (lastItems.length) renderResults(lastItems);
-        return;
-      }
-      renderDoc(doc);
-    });
-
-    async function fetchGoogleResults(q) {
-      const cx = saved?.cx || DEFAULT_CX;
-      if (!saved?.searchKey || !cx) {
-        resultsEl.innerHTML = `<div class="empty-state">⚙</div>`;
-        return;
-      }
-      resultsEl.innerHTML = `<div class="empty-state">…</div>`;
+    const $ = (id) => document.getElementById(id);
+    const loadCfg = () => {
       try {
-        const url = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(saved.searchKey)}&cx=${encodeURIComponent(cx)}&q=${encodeURIComponent(q)}&num=10`;
+        return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("cfg_v1") || "{}") };
+      } catch {
+        return { ...DEFAULTS };
+      }
+    };
+
+    let cfg = loadCfg();
+
+    const syncModal = () => {
+      $("fbKey").value = cfg.fbKey;
+      $("fbAppId").value = cfg.fbAppId;
+      $("gKey").value = cfg.gKey;
+      $("gCx").value = cfg.gCx;
+    };
+
+    $("openModal").onclick = () => {
+      syncModal();
+      $("modal").classList.add("open");
+    };
+
+    $("modal").onclick = (e) => {
+      if (e.target === $("modal")) $("modal").classList.remove("open");
+    };
+
+    $("saveCfg").onclick = () => {
+      cfg = {
+        fbKey: $("fbKey").value.trim(),
+        fbAppId: $("fbAppId").value.trim(),
+        gKey: $("gKey").value.trim(),
+        gCx: $("gCx").value.trim()
+      };
+      localStorage.setItem("cfg_v1", JSON.stringify(cfg));
+      $("modal").classList.remove("open");
+      $("status").textContent = "Ayarlar kaydedildi.";
+    };
+
+    $("searchForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const query = $("q").value.trim();
+      $("results").innerHTML = "";
+      if (!query) return;
+
+      if (!cfg.gKey || !cfg.gCx) {
+        $("status").textContent = "Eksik ayar: ⚙ butonundan 3. kutuya yeni Google API Key gir.";
+        return;
+      }
+
+      $("status").textContent = "Aranıyor...";
+      const url =
+        "https://www.googleapis.com/customsearch/v1?key=" +
+        encodeURIComponent(cfg.gKey) +
+        "&cx=" +
+        encodeURIComponent(cfg.gCx) +
+        "&q=" +
+        encodeURIComponent(query);
+
+      try {
         const res = await fetch(url);
-        if (!res.ok) throw new Error(String(res.status));
-        const json = await res.json();
-        lastItems = (json.items || []).map(it => ({
-          title: it.title || "",
-          link: it.link || "",
-          snippet: it.snippet || ""
-        }));
-        if (!lastItems.length) {
-          resultsEl.innerHTML = `<div class="empty-state">∅</div>`;
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = data?.error?.message || "Bilinmeyen hata";
+          const reason = data?.error?.errors?.[0]?.reason || "";
+          $("status").textContent = `HTTP ${res.status} (${reason}): ${msg}`;
           return;
         }
-        renderResults(lastItems);
-      } catch {
-        resultsEl.innerHTML = `<div class="empty-state">!</div>`;
+
+        const items = data.items || [];
+        $("status").textContent = items.length ? "" : "Sonuç bulunamadı.";
+        $("results").innerHTML = items
+          .map(
+            (item) => `
+              <article class="card">
+                <a href="${item.link}" target="_blank" rel="noopener noreferrer">${item.title}</a>
+                <div class="url">${item.link}</div>
+                <p>${item.snippet || ""}</p>
+              </article>
+            `
+          )
+          .join("");
+      } catch (err) {
+        $("status").textContent = "Ağ/Fetch hatası: " + (err?.message || err);
       }
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function renderResults(items) {
-      resultsEl.innerHTML = items.map((item, idx) => `
-        <div class="result-card" data-idx="${idx}">
-          <div class="url">${escapeHtml(item.link)}</div>
-          <h3>${escapeHtml(item.title)}</h3>
-          <p>${escapeHtml(item.snippet)}</p>
-        </div>
-      `).join("");
-
-      document.querySelectorAll(".result-card").forEach(card => {
-        card.addEventListener("click", () => {
-          const item = items[Number(card.dataset.idx)];
-          if (!item) return;
-          set(ref(db, "room/doc"), {
-            title: item.title,
-            link: item.link,
-            text: item.snippet || "∅",
-            by: myId,
-            ts: Date.now()
-          });
-        });
-      });
-    }
-
-    function renderDoc(doc) {
-      resultsEl.innerHTML = `
-        <div class="doc-panel">
-          <div class="doc-header">
-            <h2>${escapeHtml(doc.title)}</h2>
-            <button class="icon-btn" id="closeDocBtn" type="button">✕</button>
-          </div>
-          <div class="doc-body">${escapeHtml(doc.text)}</div>
-          <div class="doc-actions">
-            ${doc.link ? `<button class="icon-btn" id="openDocLinkBtn" type="button">↗</button>` : ""}
-            <button class="icon-btn" id="openDocGoogleBtn" type="button">G →</button>
-          </div>
-        </div>
-      `;
-
-      document.getElementById("closeDocBtn").addEventListener("click", () => {
-        remove(ref(db, "room/doc"));
-      });
-
-      const linkBtn = document.getElementById("openDocLinkBtn");
-      if (linkBtn && doc.link) {
-        linkBtn.addEventListener("click", () => {
-          window.open(doc.link, "_blank", "noopener,noreferrer");
-        });
-      }
-
-      document.getElementById("openDocGoogleBtn").addEventListener("click", () => {
-        window.open(`https://www.google.com/search?q=${encodeURIComponent(doc.title)}`, "_blank", "noopener,noreferrer");
-      });
-    }
-
-    const myCursorRef = ref(db, `room/cursors/${myId}`);
-    onDisconnect(myCursorRef).remove();
-
-    let lastCursorSent = 0;
-    function sendCursor(x, y) {
-      const now = performance.now();
-      if (now - lastCursorSent < 33) return;
-      lastCursorSent = now;
-      set(myCursorRef, {
-        x: +(x / window.innerWidth).toFixed(3),
-        y: +(y / window.innerHeight).toFixed(3),
-        c: myColor
-      });
-    }
-
-    window.addEventListener("mousemove", (e) => sendCursor(e.clientX, e.clientY));
-    window.addEventListener("touchmove", (e) => {
-      if (e.touches[0]) sendCursor(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-
-    const cursorNodes = {};
-    onValue(ref(db, "room/cursors"), (snap) => {
-      const data = snap.val() || {};
-      Object.keys(cursorNodes).forEach(id => {
-        if (!data[id]) {
-          cursorNodes[id].remove();
-          delete cursorNodes[id];
-        }
-      });
-      Object.entries(data).forEach(([id, pos]) => {
-        if (id === myId) return;
-        let el = cursorNodes[id];
-        if (!el) {
-          el = document.createElement("div");
-          el.className = "cursor";
-          el.style.color = pos.c;
-          el.style.background = pos.c;
-          cursorsEl.appendChild(el);
-          cursorNodes[id] = el;
-        }
-        el.style.left = `${pos.x * 100}%`;
-        el.style.top = `${pos.y * 100}%`;
-      });
-    });
-
-    let isRemoteScroll = false;
-    let lastScrollSent = 0;
-
-    window.addEventListener("scroll", () => {
-      if (isRemoteScroll) return;
-      const now = performance.now();
-      if (now - lastScrollSent < 60) return;
-      lastScrollSent = now;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      set(ref(db, "room/scroll"), {
-        ratio: +(window.scrollY / maxScroll).toFixed(3),
-        by: myId,
-        ts: Date.now()
-      });
-    }, { passive: true });
-
-    onValue(ref(db, "room/scroll"), (snap) => {
-      const data = snap.val();
-      if (!data || data.by === myId) return;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      isRemoteScroll = true;
-      window.scrollTo({ top: data.ratio * maxScroll, behavior: "auto" });
-      setTimeout(() => { isRemoteScroll = false; }, 80);
-    });
+    };
   </script>
 </body>
 </html>
