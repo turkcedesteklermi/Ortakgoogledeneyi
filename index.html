@@ -112,6 +112,12 @@
     }
     .result-card:active { transform: scale(0.99); }
     .result-card:hover { border-color: #3b82f6; }
+    .result-card .url {
+      font-size: 12px;
+      color: #86efac;
+      margin-bottom: 4px;
+      word-break: break-all;
+    }
     .result-card h3 {
       font-size: 17px;
       color: #60a5fa;
@@ -233,8 +239,10 @@
 
   <div class="modal" id="cfgModal">
     <div class="modal-card">
-      <input id="cfgKey" type="password" placeholder="API Key" autocomplete="off" />
-      <input id="cfgAppId" type="text" placeholder="App ID" autocomplete="off" />
+      <input id="cfgKey" type="password" placeholder="Firebase API Key" autocomplete="off" />
+      <input id="cfgAppId" type="text" placeholder="Firebase App ID" autocomplete="off" />
+      <input id="cfgSearchKey" type="password" placeholder="Google Search API Key" autocomplete="off" />
+      <input id="cfgCx" type="text" placeholder="Search Engine ID (cx)" autocomplete="off" />
       <button id="saveCfgBtn" type="button">✓</button>
     </div>
   </div>
@@ -245,11 +253,14 @@
       getDatabase, ref, set, remove, onValue, onDisconnect, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    const STORAGE_KEY = "ortakgogul_fb_cfg_v1";
+    const DEFAULT_CX = "927dace7aa76e49d2";
+    const STORAGE_KEY = "ortakgogul_fb_cfg_v2";
     const modal = document.getElementById("cfgModal");
     const cfgBtn = document.getElementById("cfgBtn");
     const cfgKey = document.getElementById("cfgKey");
     const cfgAppId = document.getElementById("cfgAppId");
+    const cfgSearchKey = document.getElementById("cfgSearchKey");
+    const cfgCx = document.getElementById("cfgCx");
     const saveCfgBtn = document.getElementById("saveCfgBtn");
 
     function getSavedCfg() {
@@ -261,21 +272,32 @@
     }
 
     let saved = getSavedCfg();
+    if (!saved?.cx) {
+      saved = { ...(saved || {}), cx: DEFAULT_CX };
+    }
     if (!saved?.apiKey || !saved?.appId) {
       modal.classList.add("open");
     }
 
-    cfgBtn.addEventListener("click", () => {
+    function fillModal() {
       cfgKey.value = saved?.apiKey || "";
       cfgAppId.value = saved?.appId || "";
+      cfgSearchKey.value = saved?.searchKey || "";
+      cfgCx.value = saved?.cx || DEFAULT_CX;
+    }
+
+    cfgBtn.addEventListener("click", () => {
+      fillModal();
       modal.classList.add("open");
     });
 
     saveCfgBtn.addEventListener("click", () => {
       const apiKey = cfgKey.value.trim();
       const appId = cfgAppId.value.trim();
+      const searchKey = cfgSearchKey.value.trim();
+      const cx = cfgCx.value.trim() || DEFAULT_CX;
       if (!apiKey || !appId) return;
-      saved = { apiKey, appId };
+      saved = { apiKey, appId, searchKey, cx };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
       modal.classList.remove("open");
       location.reload();
@@ -356,7 +378,7 @@
       if (!data || !data.q) return;
       currentQuery = data.q;
       queryInput.value = data.q;
-      await fetchResults(data.q);
+      await fetchGoogleResults(data.q);
     });
 
     onValue(ref(db, "room/doc"), (snap) => {
@@ -368,14 +390,23 @@
       renderDoc(doc);
     });
 
-    async function fetchResults(q) {
+    async function fetchGoogleResults(q) {
+      const cx = saved?.cx || DEFAULT_CX;
+      if (!saved?.searchKey || !cx) {
+        resultsEl.innerHTML = `<div class="empty-state">⚙</div>`;
+        return;
+      }
       resultsEl.innerHTML = `<div class="empty-state">…</div>`;
       try {
-        const url = `https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&utf8=&format=json&origin=*&srlimit=12`;
+        const url = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(saved.searchKey)}&cx=${encodeURIComponent(cx)}&q=${encodeURIComponent(q)}&num=10`;
         const res = await fetch(url);
+        if (!res.ok) throw new Error(String(res.status));
         const json = await res.json();
-        lastItems = json?.query?.search || [];
-
+        lastItems = (json.items || []).map(it => ({
+          title: it.title || "",
+          link: it.link || "",
+          snippet: it.snippet || ""
+        }));
         if (!lastItems.length) {
           resultsEl.innerHTML = `<div class="empty-state">∅</div>`;
           return;
@@ -395,36 +426,27 @@
     }
 
     function renderResults(items) {
-      resultsEl.innerHTML = items.map(item => `
-        <div class="result-card" data-title="${escapeHtml(item.title)}">
+      resultsEl.innerHTML = items.map((item, idx) => `
+        <div class="result-card" data-idx="${idx}">
+          <div class="url">${escapeHtml(item.link)}</div>
           <h3>${escapeHtml(item.title)}</h3>
-          <p>${escapeHtml((item.snippet || "").replace(/<[^>]+>/g, ""))}...</p>
+          <p>${escapeHtml(item.snippet)}</p>
         </div>
       `).join("");
 
       document.querySelectorAll(".result-card").forEach(card => {
-        card.addEventListener("click", async () => {
-          const title = card.dataset.title;
-          const summary = await fetchSummary(title);
+        card.addEventListener("click", () => {
+          const item = items[Number(card.dataset.idx)];
+          if (!item) return;
           set(ref(db, "room/doc"), {
-            title,
-            text: summary,
+            title: item.title,
+            link: item.link,
+            text: item.snippet || "∅",
             by: myId,
             ts: Date.now()
           });
         });
       });
-    }
-
-    async function fetchSummary(title) {
-      try {
-        const url = `https://tr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
-        const res = await fetch(url);
-        const json = await res.json();
-        return json?.extract || "∅";
-      } catch {
-        return "!";
-      }
     }
 
     function renderDoc(doc) {
@@ -436,6 +458,7 @@
           </div>
           <div class="doc-body">${escapeHtml(doc.text)}</div>
           <div class="doc-actions">
+            ${doc.link ? `<button class="icon-btn" id="openDocLinkBtn" type="button">↗</button>` : ""}
             <button class="icon-btn" id="openDocGoogleBtn" type="button">G →</button>
           </div>
         </div>
@@ -444,6 +467,13 @@
       document.getElementById("closeDocBtn").addEventListener("click", () => {
         remove(ref(db, "room/doc"));
       });
+
+      const linkBtn = document.getElementById("openDocLinkBtn");
+      if (linkBtn && doc.link) {
+        linkBtn.addEventListener("click", () => {
+          window.open(doc.link, "_blank", "noopener,noreferrer");
+        });
+      }
 
       document.getElementById("openDocGoogleBtn").addEventListener("click", () => {
         window.open(`https://www.google.com/search?q=${encodeURIComponent(doc.title)}`, "_blank", "noopener,noreferrer");
