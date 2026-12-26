@@ -64,6 +64,7 @@
       font-size: 13px;
       font-weight: 600;
       white-space: nowrap;
+      cursor: pointer;
     }
     .dot {
       width: 8px; height: 8px;
@@ -123,6 +124,46 @@
       box-shadow: 0 0 10px currentColor;
       border: 2px solid #fff;
     }
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 2000;
+    }
+    .modal.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: #15151a;
+      border: 1px solid #2d2d37;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-card input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #2e2e38;
+      background: #0d0d10;
+      color: #fff;
+      font-size: 14px;
+    }
+    .modal-card button {
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      background: #3b82f6;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -132,7 +173,7 @@
       <input id="queryInput" type="text" placeholder="🔍" autocomplete="off" />
       <button type="submit">→</button>
     </form>
-    <div class="badge" title="Online">
+    <div class="badge" id="cfgBtn" title="Config">
       <span class="dot"></span>
       <span id="onlineCount">1</span>
     </div>
@@ -144,20 +185,68 @@
     <div class="empty-state">◎</div>
   </main>
 
+  <div class="modal" id="cfgModal">
+    <div class="modal-card">
+      <input id="cfgKey" type="password" placeholder="API Key" autocomplete="off" />
+      <input id="cfgAppId" type="text" placeholder="App ID" autocomplete="off" />
+      <button id="saveCfgBtn" type="button">✓</button>
+    </div>
+  </div>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
       getDatabase, ref, set, onValue, onDisconnect, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
+    const STORAGE_KEY = "ortakgogul_fb_cfg_v1";
+    const modal = document.getElementById("cfgModal");
+    const cfgBtn = document.getElementById("cfgBtn");
+    const cfgKey = document.getElementById("cfgKey");
+    const cfgAppId = document.getElementById("cfgAppId");
+    const saveCfgBtn = document.getElementById("saveCfgBtn");
+
+    function getSavedCfg() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    let saved = getSavedCfg();
+    if (!saved?.apiKey || !saved?.appId) {
+      modal.classList.add("open");
+    }
+
+    cfgBtn.addEventListener("click", () => {
+      cfgKey.value = saved?.apiKey || "";
+      cfgAppId.value = saved?.appId || "";
+      modal.classList.add("open");
+    });
+
+    saveCfgBtn.addEventListener("click", () => {
+      const apiKey = cfgKey.value.trim();
+      const appId = cfgAppId.value.trim();
+      if (!apiKey || !appId) return;
+      saved = { apiKey, appId };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      modal.classList.remove("open");
+      location.reload();
+    });
+
+    if (!saved?.apiKey || !saved?.appId) {
+      throw new Error("Config required");
+    }
+
     const firebaseConfig = {
-      apiKey: "AIzaSyA_Q7bsFrkhKStZma1mp6iC8uRbLG2N2Qo",
+      apiKey: saved.apiKey,
       authDomain: "ortakgogul.firebaseapp.com",
       databaseURL: "https://ortakgogul-default-rtdb.asia-southeast1.firebasedatabase.app",
       projectId: "ortakgogul",
       storageBucket: "ortakgogul.firebasestorage.app",
       messagingSenderId: "949590962361",
-      appId: "1:949590962361:web:0d60c1760a1ea708c52b68"
+      appId: saved.appId
     };
 
     const app = initializeApp(firebaseConfig);
