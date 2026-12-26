@@ -1,302 +1,913 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="und">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Arama</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>◎</title>
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: #0b0c0e;
-      color: #f1f3f5;
-      font-family: system-ui, -apple-system, sans-serif;
-      padding: 16px;
+    :root {
+      --bg: #111312;
+      --panel: #1a1e1b;
+      --ink: #ece8dc;
+      --muted: #6c736b;
+      --accent: #d6b36a;
+      --ok: #38c172;
+      --bad: #e35d6a;
+      --teamA: #68a6d6;
+      --teamB: #d67a68;
     }
-    .bar {
-      display: flex;
-      gap: 8px;
-      max-width: 900px;
-      margin: 0 auto 12px;
-    }
-    input {
-      flex: 1;
-      background: #17191d;
-      color: #fff;
-      border: 1px solid #2b2f36;
-      border-radius: 999px;
-      padding: 12px 16px;
-      font-size: 16px;
-      outline: none;
-    }
-    button {
-      border: 0;
-      border-radius: 999px;
-      padding: 0 18px;
-      font-size: 16px;
-      cursor: pointer;
-      color: #fff;
-      background: #2b6cb0;
-    }
-    .gear { background: #23272e; }
-    .meta {
-      max-width: 900px;
-      margin: 0 auto 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      color: #9fb3c8;
-      font-family: monospace;
-      font-size: 13px;
-    }
-    .meta a { color: #7ab8ff; text-decoration: none; }
-    .cse-wrap {
-      max-width: 900px;
-      margin: 0 auto;
-      background: #14161a;
-      border: 1px solid #242830;
-      border-radius: 16px;
-      padding: 12px;
-    }
-    .gsc-control-cse,
-    .gsc-control-cse .gsc-table-result {
-      background: transparent !important;
-      border: 0 !important;
-      padding: 0 !important;
-    }
-    .gsc-search-box { display: none !important; }
-    .gsc-webResult.gsc-result {
-      background: #171a20 !important;
-      border: 1px solid #262b34 !important;
-      border-radius: 12px !important;
-      padding: 12px !important;
-      margin-bottom: 10px !important;
-    }
-    .gs-title a.gs-title { color: #7ab8ff !important; text-decoration: none !important; }
-    .gs-snippet { color: #d0d7de !important; }
-    .gs-visibleUrl { color: #8b949e !important; }
-
-    /* Sayfa içi tarayıcı / viewer */
-    .viewer {
-      position: fixed;
-      inset: 0;
-      background: #0b0c0e;
-      display: none;
-      flex-direction: column;
-      z-index: 1000;
-    }
-    .viewer.open { display: flex; }
-    .viewer-top {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 12px;
-      background: #14161a;
-      border-bottom: 1px solid #242830;
-    }
-    .viewer-url {
-      flex: 1;
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-family: monospace;
-      font-size: 13px;
-      color: #9fb3c8;
     }
-    .viewer-top a, .viewer-top button {
-      background: #23272e;
-      color: #fff;
-      border: 0;
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 13px;
-      text-decoration: none;
-      cursor: pointer;
+    .app {
+      display: grid;
+      grid-template-rows: 56px 1fr auto;
+      height: 100dvh;
+      max-width: 1120px;
+      margin: 0 auto;
     }
-    .viewer iframe {
-      flex: 1;
-      width: 100%;
-      border: 0;
-      background: #fff;
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; gap: 6px;
+      border-bottom: 1px solid #262c27;
+      background: var(--panel);
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 9px; border-radius: 999px;
+      border: 1px solid #353d36; font-size: 12px; letter-spacing: 1.5px;
+      flex-shrink: 0;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.live { background: var(--ok); }
+    .dot.err { background: var(--bad); }
+    .tabs {
+      display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab, .btn {
+      background: #232924; color: var(--ink); border: 1px solid #384139;
+      border-radius: 10px; padding: 7px 10px; font-size: 14px; cursor: pointer;
+      flex-shrink: 0;
+    }
+    .tab.active { border-color: var(--accent); color: var(--accent); background: #2c291f; }
+    .chat-ghost {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 8px;
+      color: var(--muted); text-decoration: none; font-size: 12px;
+      border: 1px solid transparent; opacity: 0.45; flex-shrink: 0;
+    }
+    .chat-ghost:hover, .chat-ghost:focus-visible {
+      opacity: 1; color: var(--accent); border-color: #384139; background: #232924;
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 1100;
+    .stage {
+      display: grid; grid-template-rows: auto 1fr; gap: 8px;
+      padding: 8px 10px; overflow: hidden;
     }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 440px;
-      background: #16181d;
-      border: 1px solid #2d323b;
-      border-radius: 20px;
-      padding: 18px;
-      display: grid;
-      gap: 12px;
+    .seats {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;
     }
-    .modal input { border-radius: 12px; font-size: 14px; }
-    .save-btn { height: 48px; border-radius: 12px; background: #3b82f6; font-size: 20px; }
+    .seat {
+      aspect-ratio: 1 / 1; border-radius: 9px;
+      border: 1px solid #323933; background: var(--panel);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 10px; cursor: pointer; position: relative;
+    }
+    .seat.team-a { border-color: #3c6585; }
+    .seat.team-b { border-color: #85463c; }
+    .seat.me { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .seat.ok { background: #193826; border-color: var(--ok); }
+    .seat.bad { background: #3d1d22; border-color: var(--bad); }
+    .seat.boss { border-width: 2px; border-color: #e6c675; }
+    .seat .idx { font-size: 8px; color: var(--muted); }
+
+    .arena {
+      position: relative; background: #0b0d0c; border: 1px solid #262c27;
+      border-radius: 14px; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; padding: 8px;
+    }
+    .g1-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+    .g1-choices { display: flex; gap: 20px; }
+    .shape-btn {
+      width: 96px; height: 96px; border-radius: 18px;
+      background: var(--panel); border: 2px solid #3c453d;
+      color: var(--ink); font-size: 42px; cursor: pointer;
+    }
+    .g1-scores { display: flex; gap: 24px; font-size: 20px; }
+    canvas#g2Canvas {
+      width: 100%; height: 100%; max-width: 680px; max-height: 680px;
+      aspect-ratio: 1 / 1; touch-action: none;
+    }
+    .g3-signal {
+      width: 148px; height: 148px; border-radius: 50%;
+      border: 3px solid var(--accent); display: flex; align-items: center; justify-content: center;
+      font-size: 64px; background: var(--panel);
+    }
+
+    .g4-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 440px; }
+    .g4-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
+      width: 100%; background: var(--panel); padding: 8px; border-radius: 12px; border: 1px solid #2e362f;
+    }
+    .g4-cell {
+      aspect-ratio: 1 / 1; border-radius: 8px; border: 1px solid #384139;
+      background: #111412; color: var(--ink); font-size: 20px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .g4-meta { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+
+    .g5-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 520px; }
+    .g5-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 13px; }
+    .g5-tasks { display: flex; gap: 8px; }
+    .g5-pip { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #3e473f; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .g5-pip.done { background: #1d422c; border-color: var(--ok); color: var(--ok); }
+    .g5-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; }
+    .g5-card {
+      background: var(--panel); border: 1px solid #363e37; border-radius: 10px;
+      padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px;
+    }
+
+    .g6-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 460px; }
+    .g6-scores { display: flex; gap: 18px; font-size: 14px; }
+    .g6-a { color: var(--teamA); }
+    .g6-b { color: var(--teamB); }
+    .g6-grid {
+      display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px;
+      width: 100%; background: var(--panel); padding: 6px; border-radius: 12px; border: 1px solid #2e362f;
+    }
+    .g6-cell {
+      aspect-ratio: 1 / 1; border-radius: 5px; background: #101311; border: 1px solid #272e28;
+      display: flex; align-items: center; justify-content: center; font-size: 11px; position: relative;
+    }
+    .g6-cell.wall-h { border-top: 3px solid var(--accent); }
+    .g6-cell.wall-v { border-left: 3px solid var(--accent); }
+    .g6-p.a { color: var(--teamA); font-weight: bold; }
+    .g6-p.b { color: var(--teamB); font-weight: bold; }
+
+    .controls {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 7px 10px 10px; background: var(--panel); border-top: 1px solid #262c27;
+      flex-wrap: wrap;
+    }
+    .dpad { display: grid; grid-template-columns: repeat(3, 42px); gap: 3px; }
+    .dpad .empty { width: 42px; height: 42px; }
+    .spec-pill { font-size: 11px; color: var(--accent); padding: 3px 7px; border: 1px solid #4d4329; border-radius: 999px; }
+    .err-pill { font-size: 11px; color: var(--bad); padding: 4px 8px; border: 1px solid #6e2d35; border-radius: 999px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    @media (max-width: 640px) {
+      .seats { grid-template-columns: repeat(5, 1fr); }
+      .seat { aspect-ratio: auto; height: 40px; }
+    }
   </style>
 </head>
 <body>
-  <form class="bar" id="searchForm">
-    <input id="q" type="text" placeholder="Ara..." autocomplete="off" />
-    <button type="submit">→</button>
-    <button type="button" class="gear" id="openModal">⚙</button>
-  </form>
-
-  <div class="meta">
-    <span id="status"></span>
-    <a id="googleDirect" href="https://www.google.com" target="_blank" rel="noopener">google.com</a>
-  </div>
-
-  <div class="cse-wrap">
-    <div class="gcse-searchresults-only" data-gname="results" data-queryParameterName="q"></div>
-  </div>
-
-  <!-- İçeride açma paneli -->
-  <div class="viewer" id="viewer">
-    <div class="viewer-top">
-      <button type="button" id="closeViewer">← Geri</button>
-      <div class="viewer-url" id="viewerUrl"></div>
-      <a id="viewerExternal" href="#" target="_blank" rel="noopener">Dışarıda Aç ↗</a>
+  <div class="app">
+    <div class="topbar">
+      <div class="badge">
+        <span class="dot" id="connDot"></span>
+        <span id="myCode">-----</span>
+        <span class="spec-pill" id="roleBadge" style="display:none">👁</span>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-game="g1">△□</button>
+        <button class="tab" data-game="g2">◎</button>
+        <button class="tab" data-game="g3">⛺</button>
+        <button class="tab" data-game="g4">⠸</button>
+        <button class="tab" data-game="g5">◎?</button>
+        <button class="tab" data-game="g6">▥</button>
+      </div>
+      <a class="chat-ghost" href="https://turkcedesteklermi.github.io/Chat/" rel="noopener" title="↗" aria-label="↗">↗</a>
     </div>
-    <iframe id="viewerFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
-  </div>
 
-  <div class="modal-backdrop" id="modal">
-    <div class="modal">
-      <input id="gCx" type="text" placeholder="Search Engine ID (cx)" />
-      <button type="button" class="save-btn" id="saveCfg">✓</button>
+    <div class="stage">
+      <div class="seats" id="seatsRow"></div>
+      <div class="arena" id="arena"></div>
     </div>
+
+    <div class="controls" id="controls"></div>
   </div>
 
-  <script>
-    const $ = (id) => document.getElementById(id);
-    const STORAGE_KEY = "teklerrmi_search_cfg_v1";
-    const DEFAULT_CX = "e32ab8bfcbee54bcd";
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getDatabase, ref, set, onValue, onDisconnect, runTransaction, get
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    const loadCfg = () => {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
-      catch { return {}; }
+    const firebaseConfig = {
+      apiKey: "AIzaSyC38egDsFW4HBk8rIjVWoQExGrpbujgBUk",
+      authDomain: "ortakgogul.firebaseapp.com",
+      databaseURL: "https://ortakgogul-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "ortakgogul",
+      storageBucket: "ortakgogul.firebasestorage.app",
+      messagingSenderId: "949590962361",
+      appId: "1:949590962361:web:0d60c1760a1ea708c52b68",
+      measurementId: "G-8VNE40T22C"
     };
 
-    const cfg = loadCfg();
-    const activeCx = (cfg.gCx || DEFAULT_CX).trim() || DEFAULT_CX;
-    $("gCx").value = activeCx;
+    const app = initializeApp(firebaseConfig);
+    isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
+    const auth = getAuth(app);
+    const db = getDatabase(app);
 
-    function openInViewer(url) {
-      $("viewerUrl").textContent = url;
-      $("viewerExternal").href = url;
-      $("viewerFrame").src = url;
-      $("viewer").classList.add("open");
+    const GRID_SIZE = 16;
+    const G4_ROWS = 6, G4_COLS = 7;
+    const G6_SIZE = 9;
+    const G5_SYMS = ["△", "□", "○", "◇", "✦"];
+
+    let currentGame = "g1";
+    let myUid = null;
+    let myCode = localStorage.getItem("colt5");
+    if (!/^\d{5}$/.test(myCode || "")) {
+      myCode = String(Math.floor(10000 + Math.random() * 90000));
+      localStorage.setItem("colt5", myCode);
+    }
+    document.getElementById("myCode").textContent = myCode;
+
+    let seatsData = {};
+    let queueData = {};
+    let mySeat = null;
+    let gameState = {};
+    let unsubs = [];
+    let serverOffset = 0;
+    let lastError = "";
+    const myCellDisconnects = new Set();
+
+    const dot = document.getElementById("connDot");
+    function setStatus(mode, errText = "") {
+      dot.classList.remove("live", "err");
+      if (mode) dot.classList.add(mode);
+      if (errText) lastError = errText;
+      else if (mode === "live") lastError = "";
+      renderControls();
     }
 
-    $("closeViewer").onclick = () => {
-      $("viewer").classList.remove("open");
-      $("viewerFrame").src = "about:blank";
-    };
+    function nowServer() { return Date.now() + serverOffset; }
+    function clearSubs() { unsubs.forEach(fn => fn && fn()); unsubs = []; }
 
-    // Arama sonuçlarındaki tıklamaları yakalayıp içeride açmayı dene
-    document.querySelector(".cse-wrap").addEventListener("click", (e) => {
-      const link = e.target.closest("a.gs-title");
-      if (!link || !link.href) return;
-      const targetUrl = link.getAttribute("data-ctorig") || link.href;
-      if (targetUrl.startsWith("http")) {
-        e.preventDefault();
-        e.stopPropagation();
-        openInViewer(targetUrl);
-      }
-    }, true);
+    function renderSeats() {
+      const row = document.getElementById("seatsRow");
+      row.innerHTML = "";
+      for (let i = 0; i < 10; i++) {
+        const s = seatsData[i];
+        const el = document.createElement("div");
+        el.className = "seat";
+        if (currentGame === "g6") el.classList.add(i < 5 ? "team-a" : "team-b");
+        if (myUid && s?.uid === myUid) el.classList.add("me");
+        if (currentGame === "g3" && i === 0) el.classList.add("boss");
+        if (currentGame === "g3" && gameState.state?.marks?.[i] === "ok") el.classList.add("ok");
+        if (currentGame === "g3" && gameState.state?.marks?.[i] === "bad") el.classList.add("bad");
+        if (currentGame === "g5" && gameState.ejected === i) el.classList.add("bad");
 
-    let pendingQuery = new URLSearchParams(location.search).get("q") || "";
-    if (pendingQuery) {
-      $("q").value = pendingQuery;
-      $("googleDirect").href = "https://www.google.com/search?q=" + encodeURIComponent(pendingQuery);
-    }
-
-    window.__gcse = {
-      parsetags: "explicit",
-      callback: () => {
-        if (window.google?.search?.cse?.element?.render) {
-          google.search.cse.element.render({
-            div: document.querySelector(".gcse-searchresults-only"),
-            tag: "searchresults-only",
-            gname: "results",
-            attributes: { queryParameterName: "q" }
-          });
+        let sub = s ? s.code : "·";
+        if (currentGame === "g4" && s) {
+          const p = gameState.pair;
+          if (p?.p1 === i) sub = "△";
+          else if (p?.p2 === i) sub = "□";
         }
-        if (pendingQuery) runGoogleSearch(pendingQuery);
+        el.innerHTML = `<span class="idx">${currentGame === "g6" ? (i < 5 ? "A" : "B") + (i % 5 + 1) : i + 1}</span><span>${sub}</span>`;
+        el.onclick = () => {
+          if (currentGame === "g1" && mySeat !== null && s && s.uid !== myUid) invite1v1(mySeat, i);
+          if (currentGame === "g5" && mySeat !== null && gameState.phase === "vote" && s && !gameState.dead?.[mySeat]) {
+            castVoteG5(i);
+          }
+        };
+        row.appendChild(el);
       }
-    };
+    }
 
-    const cseScript = document.createElement("script");
-    cseScript.async = true;
-    cseScript.src = "https://cse.google.com/cse.js?cx=" + encodeURIComponent(activeCx);
-    cseScript.onerror = () => { $("status").textContent = "CSE betiği yüklenemedi."; };
-    document.head.appendChild(cseScript);
-
-    $("openModal").onclick = () => $("modal").classList.add("open");
-    $("modal").onclick = (e) => { if (e.target === $("modal")) $("modal").classList.remove("open"); };
-    $("saveCfg").onclick = () => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ gCx: ($("gCx").value.trim() || DEFAULT_CX) }));
-      $("modal").classList.remove("open");
-      location.reload();
-    };
-
-    function getCseElement() {
-      const api = window.google?.search?.cse?.element;
-      if (!api) return null;
-      if (typeof api.getElement === "function") {
-        const byName = api.getElement("results");
-        if (byName) return byName;
+    function renderArena() {
+      const arena = document.getElementById("arena");
+      if (currentGame === "g1") {
+        const matches = Object.values(gameState.matches || {});
+        const active = matches.find(m => m.p1 === mySeat || m.p2 === mySeat) || matches[0];
+        arena.innerHTML = `
+          <div class="g1-wrap">
+            <div class="g1-scores"><span>${active ? active.s1 : 0}</span><span>⇄</span><span>${active ? active.s2 : 0}</span></div>
+            <div class="g1-choices">
+              <button class="shape-btn" id="pickTri">△</button>
+              <button class="shape-btn" id="pickSq">□</button>
+            </div>
+          </div>`;
+        document.getElementById("pickTri").onclick = () => pick1v1("tri");
+        document.getElementById("pickSq").onclick = () => pick1v1("sq");
+      } else if (currentGame === "g2") {
+        arena.innerHTML = `<canvas id="g2Canvas" width="512" height="512"></canvas>`;
+        drawG2();
+      } else if (currentGame === "g3") {
+        const cmd = gameState.state?.cmd || "·";
+        const icon = cmd === "down" ? "⌄" : cmd === "up" ? "⌃" : "·";
+        arena.innerHTML = `<div class="g3-signal">${icon}</div>`;
+      } else if (currentGame === "g4") {
+        const board = gameState.board || Array(G4_ROWS * G4_COLS).fill(0);
+        const pair = gameState.pair || {};
+        const turnSeat = gameState.turnSeat;
+        const winMark = gameState.winner || "·";
+        let cellsHtml = "";
+        for (let idx = 0; idx < G4_ROWS * G4_COLS; idx++) {
+          const v = board[idx];
+          const sym = v === 1 ? "△" : v === 2 ? "□" : "·";
+          cellsHtml += `<button class="g4-cell" data-col="${idx % G4_COLS}">${sym}</button>`;
+        }
+        arena.innerHTML = `
+          <div class="g4-wrap">
+            <div class="g4-meta">
+              <span>△:${pair.p1 ?? "·"}</span>
+              <span>□:${pair.p2 ?? "·"}</span>
+              <span>⇄:${turnSeat ?? "·"}</span>
+              <span>★:${winMark}</span>
+            </div>
+            <div class="g4-grid">${cellsHtml}</div>
+          </div>`;
+        arena.querySelectorAll(".g4-cell").forEach(btn => {
+          btn.onclick = () => dropG4(Number(btn.dataset.col));
+        });
+      } else if (currentGame === "g5") {
+        const myRole = mySeat !== null ? gameState.roles?.[mySeat] : null;
+        const roleSym = myRole === "imp" ? "✦" : myRole === "crew" ? "◎" : "👁";
+        const tasksDone = Object.values(gameState.tasks?.[myUid] || {}).filter(Boolean).length;
+        const phase = gameState.phase || "task";
+        const totalTasks = gameState.totalTasks || 3;
+        let pips = "";
+        for (let i = 0; i < 3; i++) {
+          const sym = G5_SYMS[i];
+          const done = !!gameState.tasks?.[myUid]?.[sym];
+          pips += `<button class="g5-pip ${done ? "done" : ""}" data-sym="${sym}">${sym}</button>`;
+        }
+        let cards = "";
+        for (let i = 0; i < 10; i++) {
+          const s = seatsData[i];
+          if (!s) continue;
+          const dead = !!gameState.dead?.[i];
+          const vCount = Object.values(gameState.votes || {}).filter(v => v === i).length;
+          cards += `<div class="g5-card"><span>${i + 1}</span><span>${dead ? "✕" : s.code}</span><span>${phase === "vote" ? "▲" + vCount : "·"}</span></div>`;
+        }
+        arena.innerHTML = `
+          <div class="g5-wrap">
+            <div class="g5-bar">
+              <span class="spec-pill">${roleSym}</span>
+              <span>${phase === "vote" ? "▲▼" : "⚙"}</span>
+              <span>${totalTasks}</span>
+              <span>${gameState.ejected !== undefined && gameState.ejected !== null ? "✕" + (gameState.ejected + 1) : ""}</span>
+            </div>
+            <div class="g5-tasks">${pips}</div>
+            <div class="g5-board">${cards}</div>
+          </div>`;
+        arena.querySelectorAll(".g5-pip").forEach(p => {
+          p.onclick = () => completeTaskG5(p.dataset.sym);
+        });
+      } else if (currentGame === "g6") {
+        const players = gameState.players || {};
+        const walls = gameState.walls || {};
+        const scoreA = gameState.scoreA || 0;
+        const scoreB = gameState.scoreB || 0;
+        let gridHtml = "";
+        for (let y = 0; y < G6_SIZE; y++) {
+          for (let x = 0; x < G6_SIZE; x++) {
+            const k = `${x}_${y}`;
+            const p = players[k];
+            const w = walls[k] || {};
+            const cls = ["g6-cell"];
+            if (w.t) cls.push("wall-h");
+            if (w.l) cls.push("wall-v");
+            let inner = "";
+            if (p) inner = `<span class="g6-p ${p.team}">${p.seat + 1}</span>`;
+            else if (y === 0) inner = `<span style="opacity:.25">A</span>`;
+            else if (y === G6_SIZE - 1) inner = `<span style="opacity:.25">B</span>`;
+            gridHtml += `<div class="${cls.join(" ")}">${inner}</div>`;
+          }
+        }
+        arena.innerHTML = `
+          <div class="g6-wrap">
+            <div class="g6-scores">
+              <span class="g6-a">A: ${scoreA}</span>
+              <span>⇄ ${gameState.turn ?? "·"}</span>
+              <span class="g6-b">B: ${scoreB}</span>
+            </div>
+            <div class="g6-grid">${gridHtml}</div>
+          </div>`;
       }
-      if (typeof api.getAllElements === "function") {
-        const list = Object.values(api.getAllElements() || {});
-        if (list.length) return list[0];
+    }
+
+    function renderControls() {
+      const box = document.getElementById("controls");
+      let html = "";
+      if (currentGame === "g2") {
+        html = `
+          <div class="dpad">
+            <div class="empty"></div><button class="btn" data-d="0,-1">↑</button><div class="empty"></div>
+            <button class="btn" data-d="-1,0">←</button><button class="btn" data-d="0,1">↓</button><button class="btn" data-d="1,0">→</button>
+          </div>
+          <button class="btn" id="splitBtn">◫</button>
+          <button class="btn" id="ejectBtn">●</button>`;
+      } else if (currentGame === "g3") {
+        html = mySeat === 0
+          ? `<button class="btn" id="cmdDown">⌄</button><button class="btn" id="cmdUp">⌃</button>`
+          : `<button class="btn" id="actDown">⌄</button><button class="btn" id="actUp">⌃</button>`;
+      } else if (currentGame === "g4") {
+        html = `<button class="btn" id="g4Reset">↺</button>`;
+      } else if (currentGame === "g5") {
+        html = `
+          <button class="btn" id="g5Call">🔔</button>
+          <button class="btn" id="g5Sab">⚡</button>
+          <button class="btn" id="g5Skip">⊘</button>
+          <button class="btn" id="g5Reset">↺</button>`;
+      } else if (currentGame === "g6") {
+        html = `
+          <div class="dpad">
+            <div class="empty"></div><button class="btn" data-g6="0,-1">↑</button><div class="empty"></div>
+            <button class="btn" data-g6="-1,0">←</button><button class="btn" data-g6="0,1">↓</button><button class="btn" data-g6="1,0">→</button>
+          </div>
+          <button class="btn" id="wallH">—</button>
+          <button class="btn" id="wallV">▏</button>`;
+      } else {
+        html = `<span style="color:var(--muted)">△ / □</span>`;
       }
+      if (lastError) html += `<span class="err-pill" title="${lastError}">${lastError}</span>`;
+      box.innerHTML = html;
+
+      if (currentGame === "g2") {
+        box.querySelectorAll("[data-d]").forEach(b => b.onclick = () => stepG2("move", b.dataset.d.split(",").map(Number)));
+        document.getElementById("splitBtn").onclick = () => stepG2("split");
+        document.getElementById("ejectBtn").onclick = () => stepG2("eject");
+      } else if (currentGame === "g3") {
+        if (mySeat === 0) {
+          document.getElementById("cmdDown").onclick = () => emitG3("down");
+          document.getElementById("cmdUp").onclick = () => emitG3("up");
+        } else {
+          document.getElementById("actDown").onclick = () => reactG3("down");
+          document.getElementById("actUp").onclick = () => reactG3("up");
+        }
+      } else if (currentGame === "g4") {
+        document.getElementById("g4Reset").onclick = () => resetG4();
+      } else if (currentGame === "g5") {
+        document.getElementById("g5Call").onclick = () => setPhaseG5("vote");
+        document.getElementById("g5Sab").onclick = () => sabG5();
+        document.getElementById("g5Skip").onclick = () => castVoteG5("skip");
+        document.getElementById("g5Reset").onclick = () => resetG5();
+      } else if (currentGame === "g6") {
+        box.querySelectorAll("[data-g6]").forEach(b => b.onclick = () => moveG6(...b.dataset.g6.split(",").map(Number)));
+        document.getElementById("wallH").onclick = () => placeWallG6("h");
+        document.getElementById("wallV").onclick = () => placeWallG6("v");
+      }
+    }
+
+    async function armCellDisconnect(cellKey) {
+      if (!myUid || myCellDisconnects.has(cellKey)) return;
+      myCellDisconnects.add(cellKey);
+      await onDisconnect(ref(db, `games/g2/board/cells/${cellKey}`)).remove().catch(() => {});
+    }
+
+    async function claimSeatOrQueue(gameId, uid, code) {
+      const seatsRef = ref(db, `games/${gameId}/seats`);
+      const snap = await get(seatsRef);
+      const val = snap.val() || {};
+      for (let i = 0; i < 10; i++) {
+        if (val[i]?.uid === uid) {
+          mySeat = i;
+          await onDisconnect(ref(db, `games/${gameId}/seats/${i}`)).remove().catch(() => {});
+          return i;
+        }
+      }
+      for (let i = 0; i < 10; i++) {
+        if (!val[i]) {
+          const sRef = ref(db, `games/${gameId}/seats/${i}`);
+          const tx = await runTransaction(sRef, cur => cur ? cur : { uid, code, ts: nowServer() });
+          if (tx.committed && tx.snapshot.val()?.uid === uid) {
+            mySeat = i;
+            await onDisconnect(sRef).remove().catch(() => {});
+            return i;
+          }
+        }
+      }
+      mySeat = null;
+      const qRef = ref(db, `games/${gameId}/queue/${uid}`);
+      await set(qRef, { code, ts: nowServer() });
+      await onDisconnect(qRef).remove().catch(() => {});
       return null;
     }
 
-    function runGoogleSearch(query) {
-      const clean = query.trim();
-      if (!clean) return;
-      pendingQuery = clean;
-      $("q").value = clean;
-      $("googleDirect").href = "https://www.google.com/search?q=" + encodeURIComponent(clean);
+    function bindGame(gameId) {
+      clearSubs();
+      currentGame = gameId;
+      mySeat = null;
+      document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.game === gameId));
+      renderSeats(); renderArena(); renderControls();
+      if (!myUid) return;
 
-      const url = new URL(location.href);
-      url.searchParams.set("q", clean);
-      history.replaceState(null, "", url.toString());
+      const seatsRef = ref(db, `games/${gameId}/seats`);
+      const queueRef = ref(db, `games/${gameId}/queue`);
+      const rootRef = ref(db, `games/${gameId}`);
 
-      $("status").textContent = "Aranıyor...";
-      let tries = 0;
-      const tick = () => {
-        const el = getCseElement();
-        if (el && typeof el.execute === "function") {
-          $("status").textContent = "";
-          el.execute(clean);
-          return;
+      claimSeatOrQueue(gameId, myUid, myCode).catch(e => setStatus("err", e.code || e.message));
+
+      unsubs.push(onValue(seatsRef, async snap => {
+        seatsData = snap.val() || {};
+        let found = null;
+        for (let i = 0; i < 10; i++) if (seatsData[i]?.uid === myUid) found = i;
+        if (found === null && queueData[myUid]) await claimSeatOrQueue(gameId, myUid, myCode).catch(() => {});
+        mySeat = found;
+        document.getElementById("roleBadge").style.display = mySeat === null ? "inline-flex" : "none";
+        if (mySeat !== null) {
+          if (gameId === "g4") await ensureG4Pair();
+          if (gameId === "g5") await ensureG5Role();
+          if (gameId === "g6") await ensureG6Player();
         }
-        tries += 1;
-        if (tries < 35) setTimeout(tick, 200);
-        else $("status").textContent = "CSE motoru hazır olmadı.";
-      };
-      tick();
+        renderSeats(); renderControls(); renderArena();
+      }, e => setStatus("err", e.code || e.message)));
+
+      unsubs.push(onValue(queueRef, snap => { queueData = snap.val() || {}; }));
+      unsubs.push(onValue(rootRef, async snap => {
+        gameState = snap.val() || {};
+        if (currentGame === "g2" && mySeat !== null) {
+          await ensureG2Board();
+          for (const [k, c] of Object.entries(gameState.board?.cells || {})) {
+            if (c.uid === myUid) await armCellDisconnect(k);
+          }
+        }
+        renderSeats(); renderArena();
+      }, e => setStatus("err", e.code || e.message)));
     }
 
-    $("searchForm").onsubmit = (e) => {
-      e.preventDefault();
-      runGoogleSearch($("q").value);
-    };
+    async function invite1v1(fromSeat, toSeat) {
+      const id = [fromSeat, toSeat].sort().join("_");
+      await runTransaction(ref(db, `games/g1/matches/${id}`), cur => cur || { p1: fromSeat, p2: toSeat, c1: null, c2: null, s1: 0, s2: 0 });
+    }
+
+    async function pick1v1(shape) {
+      const matches = gameState.matches || {};
+      const entry = Object.entries(matches).find(([, m]) => m.p1 === mySeat || m.p2 === mySeat);
+      if (!entry) return;
+      const [id] = entry;
+      await runTransaction(ref(db, `games/g1/matches/${id}`), cur => {
+        if (!cur) return cur;
+        const isP1 = cur.p1 === mySeat;
+        const c1 = isP1 ? shape : cur.c1;
+        const c2 = !isP1 ? shape : cur.c2;
+        let s1 = cur.s1 || 0, s2 = cur.s2 || 0;
+        if (c1 && c2) {
+          if (c1 === c2) s2 = (s2 + 1) > 10 ? 0 : s2 + 1;
+          else s1 = (s1 + 1) > 10 ? 0 : s1 + 1;
+          return { ...cur, c1: null, c2: null, s1, s2 };
+        }
+        return { ...cur, c1, c2 };
+      });
+    }
+
+    async function ensureG2Board() {
+      const cells = gameState.board?.cells || {};
+      if (!Object.values(cells).some(c => c.uid === myUid)) {
+        const key = `${myUid}_0`;
+        const x = Math.floor(Math.random() * GRID_SIZE);
+        const y = Math.floor(Math.random() * GRID_SIZE);
+        await set(ref(db, `games/g2/board/cells/${key}`), { uid: myUid, code: myCode, x, y, mass: 1 }).catch(() => {});
+        await armCellDisconnect(key);
+      }
+      await runTransaction(ref(db, "games/g2/board/foods"), cur => {
+        if (cur) return cur;
+        const foods = {};
+        for (let i = 0; i < 18; i++) foods[`f_${i}`] = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+        return foods;
+      }).catch(() => {});
+      await runTransaction(ref(db, "games/g2/board/thorns"), cur => cur || {
+        t0: { x: 4, y: 4 }, t1: { x: 11, y: 4 }, t2: { x: 4, y: 11 }, t3: { x: 11, y: 11 }
+      }).catch(() => {});
+    }
+
+    async function stepG2(action, dir = [0, 0]) {
+      if (mySeat === null) return;
+      const order = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      if (!order.length) return;
+      await runTransaction(ref(db, "games/g2"), cur => {
+        if (!cur) return cur;
+        const activeTurn = cur.turn ?? order[0];
+        if (activeTurn !== mySeat) return cur;
+        const cells = { ...(cur.board?.cells || {}) };
+        const foods = { ...(cur.board?.foods || {}) };
+        const thorns = cur.board?.thorns || {};
+        const myKeys = Object.keys(cells).filter(k => cells[k].uid === myUid);
+
+        if (action === "move") {
+          for (const k of myKeys) {
+            const c = { ...cells[k] };
+            const nx = Math.max(0, Math.min(GRID_SIZE - 1, c.x + dir[0]));
+            const ny = Math.max(0, Math.min(GRID_SIZE - 1, c.y + dir[1]));
+            c.x = nx; c.y = ny; cells[k] = c;
+            for (const [fk, f] of Object.entries(foods)) {
+              if (f.x === nx && f.y === ny) {
+                c.mass += 1;
+                foods[fk] = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+              }
+            }
+            for (const t of Object.values(thorns)) {
+              if (t.x === nx && t.y === ny && c.mass >= 2) {
+                c.mass = Math.max(1, Math.floor(c.mass / 2));
+                cells[`${myUid}_${nowServer()}`] = { uid: myUid, code: myCode, x: nx, y: ny, mass: 1 };
+              }
+            }
+            for (const [ok, oc] of Object.entries(cells)) {
+              if (oc.uid !== myUid && oc.x === nx && oc.y === ny) {
+                if (c.mass > oc.mass) { c.mass += oc.mass; delete cells[ok]; }
+                else if (oc.mass > c.mass) { oc.mass += c.mass; delete cells[k]; }
+              }
+            }
+          }
+        } else if (action === "split") {
+          const baseKey = myKeys[0];
+          if (baseKey && cells[baseKey].mass >= 2 && myKeys.length < 4) {
+            cells[baseKey] = { ...cells[baseKey], mass: cells[baseKey].mass - 1 };
+            cells[`${myUid}_${nowServer()}`] = { uid: myUid, code: myCode, x: Math.min(GRID_SIZE - 1, cells[baseKey].x + 1), y: cells[baseKey].y, mass: 1 };
+          }
+        } else if (action === "eject") {
+          const baseKey = myKeys[0];
+          if (baseKey && cells[baseKey].mass > 1) {
+            cells[baseKey] = { ...cells[baseKey], mass: cells[baseKey].mass - 1 };
+            foods[`f_${nowServer()}`] = { x: cells[baseKey].x, y: cells[baseKey].y };
+          }
+        }
+        const nextSeat = order[(order.indexOf(mySeat) + 1) % order.length];
+        return { ...cur, board: { ...(cur.board || {}), cells, foods, thorns }, turn: nextSeat };
+      });
+    }
+
+    async function emitG3(cmd) {
+      if (mySeat !== 0) return;
+      await set(ref(db, "games/g3/state"), { cmd, ts: nowServer(), marks: {} });
+    }
+
+    async function reactG3(cmd) {
+      if (mySeat === null || mySeat === 0) return;
+      const cur = gameState.state;
+      if (!cur || nowServer() - cur.ts > 2600) return;
+      await set(ref(db, `games/g3/state/marks/${mySeat}`), cur.cmd === cmd ? "ok" : "bad");
+    }
+
+    function checkWin4(board) {
+      const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+      for (let r = 0; r < G4_ROWS; r++) {
+        for (let c = 0; c < G4_COLS; c++) {
+          const v = board[r * G4_COLS + c];
+          if (!v) continue;
+          for (const [dr, dc] of dirs) {
+            let ok = true;
+            for (let k = 1; k < 4; k++) {
+              const nr = r + dr * k, nc = c + dc * k;
+              if (nr < 0 || nr >= G4_ROWS || nc < 0 || nc >= G4_COLS || board[nr * G4_COLS + nc] !== v) {
+                ok = false; break;
+              }
+            }
+            if (ok) return v;
+          }
+        }
+      }
+      return 0;
+    }
+
+    async function ensureG4Pair() {
+      const active = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      if (active.length < 2) return;
+      await runTransaction(ref(db, "games/g4"), cur => {
+        const d = cur || {};
+        const p = d.pair || {};
+        const valid1 = active.includes(p.p1);
+        const valid2 = active.includes(p.p2) && p.p2 !== p.p1;
+        if (valid1 && valid2) return d;
+        const p1 = active[0];
+        const p2 = active[1];
+        return {
+          ...d,
+          pair: { p1, p2 },
+          turnSeat: d.turnSeat === p1 || d.turnSeat === p2 ? d.turnSeat : p1,
+          board: d.board || Array(G4_ROWS * G4_COLS).fill(0),
+          winner: d.winner || null
+        };
+      });
+    }
+
+    async function dropG4(col) {
+      if (mySeat === null) return;
+      await runTransaction(ref(db, "games/g4"), cur => {
+        if (!cur || cur.winner) return cur;
+        const pair = cur.pair || {};
+        const mark = mySeat === pair.p1 ? 1 : mySeat === pair.p2 ? 2 : 0;
+        if (!mark || cur.turnSeat !== mySeat) return cur;
+        const board = [...(cur.board || Array(G4_ROWS * G4_COLS).fill(0))];
+        let placed = -1;
+        for (let r = G4_ROWS - 1; r >= 0; r--) {
+          const idx = r * G4_COLS + col;
+          if (!board[idx]) { board[idx] = mark; placed = idx; break; }
+        }
+        if (placed === -1) return cur;
+        const w = checkWin4(board);
+        const nextSeat = mySeat === pair.p1 ? pair.p2 : pair.p1;
+        return {
+          ...cur,
+          board,
+          turnSeat: nextSeat,
+          winner: w === 1 ? "△" : w === 2 ? "□" : (board.every(Boolean) ? "=" : null)
+        };
+      });
+    }
+
+    async function resetG4() {
+      const active = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      await set(ref(db, "games/g4/board"), Array(G4_ROWS * G4_COLS).fill(0));
+      await set(ref(db, "games/g4/winner"), null);
+      if (active.length >= 2) {
+        await set(ref(db, "games/g4/pair"), { p1: active[0], p2: active[1] });
+        await set(ref(db, "games/g4/turnSeat"), active[0]);
+      }
+    }
+
+    async function ensureG5Role() {
+      if (mySeat === null) return;
+      await runTransaction(ref(db, `games/g5/roles/${mySeat}`), cur => {
+        if (cur) return cur;
+        const activeCount = Object.keys(seatsData).length;
+        const impCount = Object.values(gameState.roles || {}).filter(r => r === "imp").length;
+        return (activeCount >= 3 && impCount < 2 && mySeat % 4 === 0) ? "imp" : "crew";
+      });
+    }
+
+    async function completeTaskG5(sym) {
+      if (mySeat === null || gameState.dead?.[mySeat]) return;
+      await set(ref(db, `games/g5/tasks/${myUid}/${sym}`), true);
+      await runTransaction(ref(db, "games/g5/totalTasks"), cur => Math.max(0, (cur ?? 3) - 1));
+    }
+
+    async function setPhaseG5(phase) {
+      if (mySeat === null || gameState.dead?.[mySeat]) return;
+      await set(ref(db, "games/g5/phase"), phase);
+      await set(ref(db, "games/g5/votes"), null);
+    }
+
+    async function sabG5() {
+      if (mySeat === null || gameState.roles?.[mySeat] !== "imp") return;
+      await runTransaction(ref(db, "games/g5/totalTasks"), cur => (cur ?? 3) + 1);
+    }
+
+    async function castVoteG5(target) {
+      if (mySeat === null || gameState.dead?.[mySeat] || gameState.phase !== "vote") return;
+      await set(ref(db, `games/g5/votes/${mySeat}`), target);
+      const activeSeats = Object.keys(seatsData).map(Number).filter(i => !gameState.dead?.[i]);
+      const votes = { ...(gameState.votes || {}), [mySeat]: target };
+      if (activeSeats.length && Object.keys(votes).length >= activeSeats.length) {
+        const tallies = {};
+        for (const v of Object.values(votes)) if (v !== "skip") tallies[v] = (tallies[v] || 0) + 1;
+        const top = Object.entries(tallies).sort((a, b) => b[1] - a[1])[0];
+        if (top) await set(ref(db, `games/g5/dead/${top[0]}`), true);
+        await set(ref(db, "games/g5/ejected"), top ? Number(top[0]) : null);
+        await set(ref(db, "games/g5/phase"), "task");
+        await set(ref(db, "games/g5/votes"), null);
+      }
+    }
+
+    async function resetG5() {
+      await set(ref(db, "games/g5"), {
+        seats: seatsData,
+        phase: "task",
+        totalTasks: Math.max(3, Object.keys(seatsData).length * 2),
+        roles: {},
+        tasks: {},
+        votes: {},
+        dead: {},
+        ejected: null
+      });
+    }
+
+    async function ensureG6Player() {
+      if (mySeat === null) return;
+      const team = mySeat < 5 ? "a" : "b";
+      const startY = team === "a" ? G6_SIZE - 1 : 0;
+      const startX = Math.min(G6_SIZE - 1, 1 + (mySeat % 5) * 2);
+      const key = `${startX}_${startY}`;
+      await runTransaction(ref(db, "games/g6/players"), cur => {
+        const p = cur || {};
+        if (Object.values(p).some(item => item.uid === myUid)) return p;
+        if (!p[key]) p[key] = { uid: myUid, seat: mySeat, team };
+        return p;
+      });
+      await onDisconnect(ref(db, `games/g6/players/${key}`)).remove().catch(() => {});
+    }
+
+    async function moveG6(dx, dy) {
+      if (mySeat === null) return;
+      const order = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      if (!order.length) return;
+      await runTransaction(ref(db, "games/g6"), cur => {
+        const d = cur || {};
+        const turn = d.turn ?? order[0];
+        if (turn !== mySeat) return d;
+        const players = { ...(d.players || {}) };
+        const walls = d.walls || {};
+        const entry = Object.entries(players).find(([, v]) => v.uid === myUid);
+        if (!entry) return d;
+        const [oldKey, p] = entry;
+        const [x, y] = oldKey.split("_").map(Number);
+        const nx = Math.max(0, Math.min(G6_SIZE - 1, x + dx));
+        const ny = Math.max(0, Math.min(G6_SIZE - 1, y + dy));
+        if (dy < 0 && walls[oldKey]?.t) return d;
+        if (dy > 0 && walls[`${x}_${ny}`]?.t) return d;
+        if (dx < 0 && walls[oldKey]?.l) return d;
+        if (dx > 0 && walls[`${nx}_${y}`]?.l) return d;
+        const newKey = `${nx}_${ny}`;
+        if (players[newKey] && newKey !== oldKey) return d;
+        delete players[oldKey];
+        let scoreA = d.scoreA || 0;
+        let scoreB = d.scoreB || 0;
+        if (p.team === "a" && ny === 0) { scoreA += 1; players[`${x}_${G6_SIZE - 1}`] = { ...p }; }
+        else if (p.team === "b" && ny === G6_SIZE - 1) { scoreB += 1; players[`${x}_0`] = { ...p }; }
+        else players[newKey] = { ...p };
+        const nextTurn = order[(order.indexOf(mySeat) + 1) % order.length];
+        return { ...d, players, scoreA, scoreB, turn: nextTurn };
+      });
+    }
+
+    async function placeWallG6(orient) {
+      if (mySeat === null) return;
+      const order = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      if (!order.length) return;
+      await runTransaction(ref(db, "games/g6"), cur => {
+        const d = cur || {};
+        if ((d.turn ?? order[0]) !== mySeat) return d;
+        const entry = Object.entries(d.players || {}).find(([, v]) => v.uid === myUid);
+        if (!entry) return d;
+        const [k] = entry;
+        const walls = { ...(d.walls || {}) };
+        walls[k] = { ...(walls[k] || {}), [orient === "h" ? "t" : "l"]: true };
+        const nextTurn = order[(order.indexOf(mySeat) + 1) % order.length];
+        return { ...d, walls, turn: nextTurn };
+      });
+    }
+
+    function drawG2() {
+      const canvas = document.getElementById("g2Canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const cell = canvas.width / GRID_SIZE;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#1b201c";
+      for (let i = 0; i <= GRID_SIZE; i++) {
+        ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * cell); ctx.lineTo(canvas.width, i * cell); ctx.stroke();
+      }
+      ctx.fillStyle = "#d6b36a";
+      for (const f of Object.values(gameState.board?.foods || {})) {
+        ctx.beginPath(); ctx.arc((f.x + 0.5) * cell, (f.y + 0.5) * cell, cell * 0.18, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "#2f9e5b";
+      for (const t of Object.values(gameState.board?.thorns || {})) {
+        ctx.fillRect(t.x * cell + 4, t.y * cell + 4, cell - 8, cell - 8);
+      }
+      for (const c of Object.values(gameState.board?.cells || {})) {
+        const r = Math.min(cell * 0.48, cell * (0.24 + c.mass * 0.05));
+        ctx.fillStyle = c.uid === myUid ? "#ece8dc" : "#7ca39c";
+        ctx.beginPath(); ctx.arc((c.x + 0.5) * cell, (c.y + 0.5) * cell, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0b0d0c"; ctx.font = "bold 11px monospace";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(c.code, (c.x + 0.5) * cell, (c.y + 0.5) * cell);
+      }
+    }
+
+    window.addEventListener("keydown", e => {
+      const map = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+      if (currentGame === "g2") {
+        if (map[e.key]) { e.preventDefault(); stepG2("move", map[e.key]); }
+        if (e.key === " ") { e.preventDefault(); stepG2("split"); }
+        if (e.key.toLowerCase() === "w") stepG2("eject");
+      } else if (currentGame === "g6" && map[e.key]) {
+        e.preventDefault();
+        moveG6(...map[e.key]);
+      }
+    });
+
+    document.querySelectorAll(".tab").forEach(t => t.onclick = () => bindGame(t.dataset.game));
+
+    onValue(ref(db, ".info/serverTimeOffset"), snap => { serverOffset = Number(snap.val() || 0); });
+
+    bindGame(currentGame);
+
+    signInAnonymously(auth).catch(e => setStatus("err", e.code || e.message));
+    onAuthStateChanged(auth, async user => {
+      if (!user) return;
+      myUid = user.uid;
+      setStatus("live");
+      bindGame(currentGame);
+      try {
+        const uRef = ref(db, `users/${myUid}`);
+        await set(uRef, { code: myCode, lastSeen: nowServer() });
+        await onDisconnect(uRef).remove().catch(() => {});
+      } catch (e) {
+        setStatus("err", e.code || e.message);
+      }
+    });
   </script>
 </body>
 </html>
